@@ -1,8 +1,9 @@
 /**
  * OpenRouter 供应商指定（Host 半）
- * 拦截发往 openrouter.ai 的 chat/completions 请求，按模型补上 provider.only 与
- * allow_fallbacks；策略存于 $DSH_HOME/openrouter-provider.json，浏览器经
- * /api/openrouter-provider 读写，供应商候选来自 OpenRouter 的 endpoints 接口。
+ * 拦截发往 openrouter.ai 的 chat/completions 请求，按模型补上 provider.order 并固定
+ * allow_fallbacks=false：名单内按顺序尝试，名单外永不接管。策略存于
+ * $DSH_HOME/openrouter-provider.json，浏览器经 /api/openrouter-provider 读写，
+ * 供应商候选来自 OpenRouter 的 endpoints 接口。
  */
 import { readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
@@ -73,23 +74,26 @@ function isPlainObject(value) {
 }
 
 /**
- * 把磁盘或浏览器传来的规则归一成 { only, allowFallbacks }
- * 丢弃非法 slug、去重并保持顺序；结构不合法时返回 undefined
+ * 把磁盘或浏览器传来的规则归一成 { order, serviceTier? }，顺序即尝试优先级
+ * 兼容旧版 only 字段（当作顺序读入），丢弃旧版 allowFallbacks；非法 slug 过滤、去重并保持顺序
  * @param {unknown} value 单条规则
- * @returns {{ only: string[], allowFallbacks: boolean } | undefined} 归一后的规则
+ * @returns {{ order: string[], serviceTier?: 'flex' | 'priority' } | undefined} 归一后的规则
  */
 function normalizeRule(value) {
   if (!isPlainObject(value)) return undefined
-  const only = Array.isArray(value.only)
-    ? [...new Set(value.only.filter((slug) => typeof slug === 'string' && PROVIDER_SLUG.test(slug)))]
-    : []
-  return { only, allowFallbacks: value.allowFallbacks === true }
+  /* 兼容步骤：旧版把名单存在 only 里，读的时候直接当成顺序 */
+  const slugs = Array.isArray(value.order) ? value.order : Array.isArray(value.only) ? value.only : []
+  const order = [...new Set(slugs.filter((slug) => typeof slug === 'string' && PROVIDER_SLUG.test(slug)))]
+  const rule = { order }
+  if (value.serviceTier === 'flex' || value.serviceTier === 'priority') rule.serviceTier = value.serviceTier
+  if (typeof value.target === 'string' && modelIdOf(value.target) !== undefined) rule.target = value.target
+  return rule
 }
 
 /**
  * 归一整张规则表，非法条目直接丢弃而不是让整份策略失效
  * @param {unknown} raw 规则表
- * @returns {Record<string, { only: string[], allowFallbacks: boolean }>} 合法规则表
+ * @returns {Record<string, { order: string[] }>} 合法规则表
  */
 function normalizeRules(raw) {
   const rules = {}
@@ -105,7 +109,7 @@ function normalizeRules(raw) {
 /**
  * 从磁盘读规则表，文件不存在视为没有规则
  * @param {string} path 策略文件路径
- * @returns {Record<string, { only: string[], allowFallbacks: boolean }>} 规则表
+ * @returns {Record<string, { order: string[] }>} 规则表
  */
 function readRulesFromDisk(path) {
   let text
@@ -127,7 +131,7 @@ function readRulesFromDisk(path) {
 async function writeRulesToDisk(path, rules) {
   await mkdir(dirname(path), { recursive: true })
   const temporary = `${path}.${process.pid}.tmp`
-  await writeFile(temporary, `${JSON.stringify({ version: 1, rules }, undefined, 2)}\n`, 'utf8')
+  await writeFile(temporary, `${JSON.stringify({ version: 2, rules }, undefined, 2)}\n`, 'utf8')
   await rename(temporary, path)
 }
 
@@ -153,9 +157,9 @@ function openRouterAddress(input) {
 /**
  * 找到某模型真正生效的规则，先精确匹配再退回通配键
  * 精确匹配按去掉 `~` 的规范名比较，避免保存键与线上 model 差一个前缀就不生效
- * @param {Record<string, { only: string[], allowFallbacks: boolean }>} rules 规则表
+ * @param {Record<string, { order: string[] }>} rules 规则表
  * @param {string} model 请求体里的模型 id
- * @returns {{ only: string[], allowFallbacks: boolean } | undefined} 生效规则，没有可用规则时为 undefined
+ * @returns {{ order: string[] } | undefined} 生效规则，没有可用规则时为 undefined
  */
 function matchRule(rules, model) {
   const wanted = canonicalModel(model)
@@ -163,27 +167,30 @@ function matchRule(rules, model) {
     ? undefined
     : Object.entries(rules).find(([key]) => key !== ALL_MODELS && canonicalModel(key) === wanted)?.[1]
   const candidates = [exact, rules[ALL_MODELS]].filter((rule) => rule !== undefined)
-  return candidates.find((rule) => rule.only.length > 0)
+  return candidates.find((rule) => rule.order.length > 0)
 }
 
 /**
- * 计算要发给 OpenRouter 的请求体：保留调用方已有 provider 字段，只覆盖本插件负责的两项
+ * 计算要发给 OpenRouter 的请求体：保留调用方已有 provider 字段，只覆盖本插件负责的那几项
  * @param {Record<string, unknown>} body 原始请求体
- * @param {{ only: string[], allowFallbacks: boolean }} rule 生效规则
+ * @param {{ order: string[], serviceTier?: 'flex' | 'priority' }} rule 生效规则
  * @returns {Record<string, unknown>} 新的请求体
  */
 function withProviderRouting(body, rule) {
   const provider = isPlainObject(body.provider) ? { ...body.provider } : {}
-  provider.only = [...rule.only]
-  provider.allow_fallbacks = rule.allowFallbacks
-  return { ...body, provider }
+  provider.order = [...rule.order]
+  provider.allow_fallbacks = false
+  const next = { ...body, provider }
+  /* 规则选了服务层级就把整条请求切过去；没选时保持调用方原样 */
+  if (rule.serviceTier === 'flex' || rule.serviceTier === 'priority') next.service_tier = rule.serviceTier
+  return next
 }
 
 /**
  * 检查并改写一次 fetch 调用，任何异常都退回原请求
  * @param {unknown} input fetch 的第一个参数
  * @param {unknown} init fetch 的第二个参数
- * @param {() => Record<string, { only: string[], allowFallbacks: boolean }>} getRules 读取当前规则表
+ * @param {() => Record<string, { order: string[] }>} getRules 读取当前规则表
  * @param {{ debug?: (message: string, ...rest: unknown[]) => void }} logger 诊断日志
  * @returns {{ input: unknown, init: Record<string, unknown> } | undefined} 改写后的请求，未命中为 undefined
  */
@@ -195,7 +202,10 @@ function rewriteFetchRequest(input, init, getRules, logger) {
     if (!isPlainObject(body)) return undefined
     const rule = matchRule(getRules(), body.model)
     if (rule === undefined) return undefined
-    return { input, init: { ...init, body: JSON.stringify(withProviderRouting(body, rule)) } }
+    const routed = withProviderRouting(body, rule)
+    /* 别名规则带着解析结果：发出去的是具体模型，不是 `~alias`，避免别名解析差异 */
+    if (typeof rule.target === 'string') routed.model = rule.target
+    return { input, init: { ...init, body: JSON.stringify(routed) } }
   } catch (error) {
     logger.debug?.(`openrouter-provider: 请求体改写跳过（可能是正常情况无须理会）：${error?.message ?? error}`)
     return undefined
@@ -204,7 +214,7 @@ function rewriteFetchRequest(input, init, getRules, logger) {
 
 /**
  * 安装全局 fetch 拦截器，卸载时只在仍是本插件版本的情况下还原
- * @param {() => Record<string, { only: string[], allowFallbacks: boolean }>} getRules 读取当前规则表
+ * @param {() => Record<string, { order: string[] }>} getRules 读取当前规则表
  * @param {{ debug?: (message: string, ...rest: unknown[]) => void }} logger 诊断日志
  * @returns {() => void} 还原函数
  */
@@ -273,14 +283,16 @@ function modalitiesOf(value) {
 /**
  * 把 endpoints 接口的一条记录裁成设置页需要的字段
  * @param {unknown} endpoint OpenRouter endpoints 接口的单项
- * @returns {{ tag: string, providerName: string, quantization: string, contextLength: number | null, maxCompletionTokens: number | null, promptPerMillion: number | null, completionPerMillion: number | null, uptimeLast30m: number | null, degraded: boolean }} 候选供应商
+ * @returns {{ tag: string, providerName: string, quantization: string, serviceTier: '' | 'flex' | 'priority', contextLength: number | null, maxCompletionTokens: number | null, promptPerMillion: number | null, completionPerMillion: number | null, uptimeLast30m: number | null, degraded: boolean }} 候选供应商
  */
 function toProviderRow(endpoint) {
   const pricing = isPlainObject(endpoint?.pricing) ? endpoint.pricing : {}
+  const tier = typeof endpoint?.service_tier === 'string' ? endpoint.service_tier : ''
   return {
     tag: typeof endpoint?.tag === 'string' ? endpoint.tag : '',
     providerName: typeof endpoint?.provider_name === 'string' ? endpoint.provider_name : '',
     quantization: typeof endpoint?.quantization === 'string' ? endpoint.quantization : '',
+    serviceTier: tier === 'flex' || tier === 'priority' ? tier : '',
     contextLength: Number.isFinite(endpoint?.context_length) ? endpoint.context_length : null,
     maxCompletionTokens: Number.isFinite(endpoint?.max_completion_tokens) ? endpoint.max_completion_tokens : null,
     promptPerMillion: perMillionOf(pricing.prompt),
@@ -480,6 +492,7 @@ function toModelRow(model) {
     inputModalities: modalitiesOf(architecture.input_modalities),
     outputModalities: modalitiesOf(architecture.output_modalities),
     alias: id.startsWith('~'),
+    aliasTarget: typeof model?.alias_target?.slug === 'string' ? model.alias_target.slug : '',
     router: (promptPerMillion !== null && promptPerMillion < 0) || (completionPerMillion !== null && completionPerMillion < 0),
     batch: id.includes(':batch'),
   }
@@ -545,7 +558,33 @@ async function fetchApiCatalog(model, signal) {
   if (response.status === 404 && model.startsWith('~')) response = await request(model.slice(1))
   if (response.status === 404) throw new Error('OpenRouter 目录里没有这个模型 id')
   if (!response.ok) throw new Error(`endpoints 接口返回 HTTP ${response.status}`)
-  return readApiCatalog(await response.json())
+  const catalog = readApiCatalog(await response.json())
+  /* 别名自己没有 endpoints，但目录里记录了 alias_target：借用具体模型的候选清单 */
+  if (catalog.providers.length === 0 && model.startsWith('~')) return await resolveAliasCatalog(model, signal, catalog)
+  return catalog
+}
+
+/**
+ * 别名没有自己的 endpoints 时，按目录里的 alias_target 取具体模型的候选清单
+ * @param {string} model 别名 id
+ * @param {AbortSignal} signal 取消信号
+ * @param {{ specs: object, providers: Array<object>, emptyReason?: string }} emptyCatalog 别名自身的空清单
+ * @returns {Promise<{ specs: object, providers: Array<object>, emptyReason?: string, aliasTarget?: string }>} 具体模型的清单；解析不到时返回空清单
+ */
+async function resolveAliasCatalog(model, signal, emptyCatalog) {
+  let target = ''
+  try {
+    const rows = await fetchModelCatalog(signal)
+    target = rows.find((row) => row.id === model)?.aliasTarget ?? ''
+  } catch {
+    /* 目录不可用就退回别名自身的空清单 */
+  }
+  if (target === '' || target === model) return emptyCatalog
+  try {
+    return { ...(await fetchApiCatalog(target, signal)), aliasTarget: target }
+  } catch {
+    return { ...emptyCatalog, aliasTarget: target }
+  }
 }
 
 /**
@@ -578,7 +617,7 @@ function rpcReply(rpcId, result) {
 
 /**
  * 组装 Host 侧当前状态
- * @param {Record<string, { only: string[], allowFallbacks: boolean }>} rules 规则表
+ * @param {Record<string, { order: string[] }>} rules 规则表
  * @param {{ provider: string, model: string } | undefined} selection 默认模型
  * @returns {{ rules: unknown, defaultSelection: unknown, policyFile: string, allModelsKey: string }} 设置页需要的状态
  */
@@ -604,13 +643,13 @@ function ruleKeyOf(payload) {
 }
 
 /**
- * 校验并去重浏览器提交的供应商 slug 列表
- * @param {unknown} only 浏览器提交的 slug 数组
- * @returns {string[]} 合法 slug
+ * 校验并去重浏览器提交的供应商顺序，顺序即尝试优先级
+ * @param {unknown} order 浏览器提交的 slug 数组
+ * @returns {string[]} 合法 slug，保持原顺序
  */
-function providerSlugsOf(only) {
-  if (!Array.isArray(only) || only.length === 0) throw new Error('至少选择一个供应商，或直接清除该模型的指定')
-  const slugs = [...new Set(only.filter((slug) => typeof slug === 'string' && PROVIDER_SLUG.test(slug)))]
+function providerSlugsOf(order) {
+  if (!Array.isArray(order) || order.length === 0) throw new Error('至少选择一个供应商，或直接清除该模型的指定')
+  const slugs = [...new Set(order.filter((slug) => typeof slug === 'string' && PROVIDER_SLUG.test(slug)))]
   if (slugs.length === 0) throw new Error('供应商 slug 不合法，应形如 stepfun/fp8 或 deepseek')
   return slugs
 }
@@ -678,7 +717,10 @@ function registerRpcRoute(ctx, host) {
 
   async function saveRule(payload) {
     const key = ruleKeyOf(payload)
-    const next = { ...host.getRules(), [key]: { only: providerSlugsOf(payload?.only), allowFallbacks: payload?.allowFallbacks === true } }
+    const rule = { order: providerSlugsOf(payload?.order) }
+    if (payload?.serviceTier === 'flex' || payload?.serviceTier === 'priority') rule.serviceTier = payload.serviceTier
+    if (modelIdOf(payload?.target) !== undefined) rule.target = payload.target
+    const next = { ...host.getRules(), [key]: rule }
     await host.setRules(next)
     return { ok: true, value: describeState(next, host.readSelection()) }
   }
@@ -744,8 +786,21 @@ export function apply(ctx) {
     ctx.logger?.warn?.(`openrouter-provider: 策略文件无法解析，已按无规则启动：${error?.message ?? error}`)
   }
 
+  /**
+   * 重新从磁盘读规则表，手改文件不需要重启；读坏时沿用内存里的版本
+   * @returns {Record<string, { order: string[] }>} 当前规则表
+   */
+  const reloadRules = () => {
+    try {
+      rules = readRulesFromDisk(policyFilePath())
+    } catch (error) {
+      ctx.logger?.warn?.(`openrouter-provider: 策略文件读取失败，沿用内存中的规则：${error?.message ?? error}`)
+    }
+    return rules
+  }
+
   const host = {
-    getRules: () => rules,
+    getRules: reloadRules,
     setRules: async (next) => {
       await writeRulesToDisk(policyFilePath(), next)
       rules = next

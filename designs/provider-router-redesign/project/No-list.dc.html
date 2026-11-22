@@ -24,7 +24,7 @@ a:hover{color:var(--ink1)}
 input::placeholder{color:var(--ink4)}
 </style>
 </helmet>
-<div style="width:612px;height:880px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
+<div style="width:612px;height:830px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
   <div style="display:flex;flex-direction:column;max-width:720px">
     <span style="font-size:12px;line-height:18px;color:var(--ink3)">① 读不到供应商清单</span>
 
@@ -46,7 +46,8 @@ input::placeholder{color:var(--ink4)}
       </div>
 
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 7px;border:0.5px solid var(--line3);border-radius:4px;font-family:var(--code);font-size:11px;line-height:16px;color:var(--ink2)">
+        <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px;border:0.5px solid var(--business);border-radius:4px;font-family:var(--code);font-size:11px;line-height:16px;color:var(--ink2)">
+          <span style="display:inline-flex;align-items:center;padding:0 4px;height:16px;border-radius:3px;background:rgba(65,116,230,.10);font-family:var(--sans);font-size:10px;line-height:16px;color:var(--business)">首选</span>
           stepfun/fp8
           <button type="button" aria-label="移除 stepfun/fp8" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border:none;border-radius:4px;background:transparent;font-family:var(--sans);font-size:11px;line-height:1;color:var(--ink3);cursor:pointer">×</button>
         </span>
@@ -95,30 +96,31 @@ input::placeholder{color:var(--ink4)}
         </div>
 
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 7px;border:0.5px solid var(--line3);border-radius:4px;font-size:11px;line-height:16px;color:var(--ink2)">
+          <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 3px;border:0.5px solid var(--business);border-radius:4px;font-size:11px;line-height:16px;color:var(--ink2);cursor:grab">
+            <svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true" fill="var(--ink3)"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg>
+            <span style="box-sizing:border-box;display:inline-flex;align-items:center;padding:0 4px;height:16px;border-radius:3px;background:rgba(65,116,230,.10);font-size:10px;line-height:16px;color:var(--business)">首选</span>
             DeepSeek
             <button type="button" aria-label="移除 DeepSeek" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border:none;border-radius:4px;background:transparent;font-family:var(--sans);font-size:11px;line-height:1;color:var(--ink3);cursor:pointer">×</button>
           </span>
-          <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 7px;border:0.5px solid var(--line3);border-radius:4px;font-family:var(--code);font-size:11px;line-height:16px;color:var(--ink2)">
+          <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 3px;border:0.5px solid var(--line3);border-radius:4px;font-family:var(--code);font-size:11px;line-height:16px;color:var(--ink2);cursor:grab">
+            <svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true" fill="var(--ink3)"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg>
+            <span style="box-sizing:border-box;display:inline-flex;align-items:center;padding:0 4px;height:16px;border:0.5px solid var(--business);border-radius:3px;font-family:var(--sans);font-size:10px;line-height:16px;color:var(--business)">回退</span>
             novita/fp8
             <button type="button" aria-label="移除 novita/fp8" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border:none;border-radius:4px;background:transparent;font-family:var(--sans);font-size:11px;line-height:1;color:var(--ink3);cursor:pointer">×</button>
           </span>
         </div>
 
-        <div style="padding:14px 16px;border-radius:16px;background:var(--module);display:flex;flex-direction:column;gap:6px">
-          <span style="font-size:14px;line-height:22px;font-weight:500">所有模型没有按模型的候选清单</span>
-          <span style="font-size:12px;line-height:18px;color:var(--ink2)">每个模型能服务的供应商不同，所以这里直接填 slug。填错不会拦住保存，但请求会返回 4xx。</span>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
-            <input type="text" value="" aria-label="供应商 slug" placeholder="例如 deepseek 或 novita/fp8" style="flex:1;min-width:0;box-sizing:border-box;height:32px;padding:0 10px;border:0.5px solid var(--line4);border-radius:12px;background:var(--paper);font-family:var(--sans);font-size:14px;line-height:22px;color:var(--ink1)">
-            <button type="button" style="flex:none;height:28px;padding:0 10px;border:0.5px solid var(--line3);border-radius:8px;background:var(--paper);font-family:var(--sans);font-size:12px;line-height:18px;color:var(--ink1);cursor:pointer">添加</button>
-          </div>
+        <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink2)">每个模型的供应商不同，手动填 slug；填错会返回 4xx。</p>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="text" value="" aria-label="供应商 slug" placeholder="例如 deepseek 或 novita/fp8" style="flex:1;min-width:0;box-sizing:border-box;height:32px;padding:0 10px;border:0.5px solid var(--line4);border-radius:12px;background:var(--paper);font-family:var(--sans);font-size:14px;line-height:22px;color:var(--ink1)">
+          <button type="button" style="flex:none;height:28px;padding:0 10px;border:0.5px solid var(--line3);border-radius:8px;background:transparent;font-family:var(--sans);font-size:12px;line-height:18px;color:var(--ink1);cursor:pointer">添加</button>
         </div>
       </div>
     </div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":880}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":830}}'>
 class Component extends DCLogic {
   renderVals() {
     return {}

@@ -4,7 +4,7 @@
 
 A DeepSeek Harness plugin: pin a given OpenRouter model to the upstream providers you choose, from a dedicated Settings page.
 
-OpenRouter picks among a model's providers on its own, fallbacks included. For the same model those providers differ widely in price, quantization, context and uptime — this plugin pins that choice and sends it as `provider.only` and `allow_fallbacks` in the request body.
+OpenRouter picks among a model's providers on its own, fallbacks included. For the same model those providers differ widely in price, quantization, context and uptime — this plugin pins both the choice and the order, sending `provider.order` with `provider.allow_fallbacks: false` in the request body.
 
 **Install**: published on npm — open **Plugins → Add plugin** and enter the package name `@creekmoon/dsh-openrouter-provider-router`.
 
@@ -48,11 +48,11 @@ Open **Settings → Provider router** to see the pins already saved; click **New
 
 ![Pin list](docs/screenshots/provider-router-list.png)
 
-The editor confirms the model first, then you tick providers in the table. Ticked rows get a light fill, and the chosen providers sit above the table as removable tags.
+The editor confirms the model first, then you tick providers in the table. The tick order is the try order: the first is the primary, the rest are fallbacks, and tags can be dragged to reorder. The table sorts by input price and folds after 8 rows — use **Show N more** at the bottom to see the rest. Above the table you pick a **service tier**: standard / cheaper (flex) / faster (priority); saving with flex or priority makes the rule send `service_tier` with the request. flex is cheaper but loses processing priority when busy.
 
 ![Pin providers](docs/screenshots/provider-router-editor.png)
 
-When changing the model, the first row is "All OpenRouter models" (a wildcard covering every model); you can also search by name or id, or paste an OpenRouter model page URL.
+When changing the model, the first row is "All OpenRouter models" (a wildcard covering every model); you can also search by name or id, or paste an OpenRouter model page URL. For an alias model the editor shows the provider list of the concrete model its `alias_target` names, because the alias itself has no endpoints.
 
 ![Pick a model](docs/screenshots/provider-router-picker.png)
 
@@ -70,29 +70,34 @@ The title and description shown in the plugin list come from `locale/zh.json` an
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "rules": {
-    "deepseek/deepseek-v4.1-flash-1017": { "only": ["stepfun/fp8"], "allowFallbacks": false },
-    "*": { "only": ["deepseek", "novita/fp8"], "allowFallbacks": true }
+    "deepseek/deepseek-v4.1-flash-1017": { "order": ["stepfun/fp8", "wafer/us"] },
+    "*": { "order": ["deepseek", "novita/fp8"] }
   }
 }
 ```
 
 - Keys are model ids; `*` means every OpenRouter model, and a model-specific pin wins over `*`.
-- `only` is the provider allowlist; `allowFallbacks` maps to `provider.allow_fallbacks` in the request body.
-- Editing the file by hand works too; the page reads the latest content the next time it opens.
+- `order` is the provider list, and **its order is the priority**: the first entry is the primary, the rest are fallbacks.
+- Optional `serviceTier`: `flex` or `priority`; omit it for the standard tier.
+- An alias rule also stores `target` (the catalog's `alias_target`): the request replaces `model` with it, so OpenRouter receives the concrete model instead of `~alias`. An alias moves over time, so pinning snapshots the current resolution; save again to refresh it.
+- The request carries only `provider.order`, with `provider.allow_fallbacks` fixed to `false` — providers outside the list never take over, and if every listed provider is unavailable the request fails.
+- Files from the previous version (`version: 1`, using `only`) still load: `only` is read as the order, and saving rewrites the file as `version: 2`.
+- Editing the file by hand works too, with no restart: the next Settings open (or any page action that triggers a read) picks up the latest content.
 
 ## When it does not take effect
 
 - **The default model is an alias**: rules match the request's `model` exactly (only the `~` prefix is ignored). If the session default is `~deepseek/deepseek-flash-latest` and you pinned a concrete model, the rule never matches; the status line on the list page says so after saving.
 - **The request does not go through OpenRouter**: DeepSeek official, Kimi and other channels are untouched.
 - **A 4xx comes back**: that slug does not serve this model; return to the editor and pick a provider you can tick in the table.
+- **Every listed provider is down**: the request fails rather than silently switching to a provider outside the list. To recover, add a provider in the editor or delete the pin and let OpenRouter route again.
 
 Installed but no "Provider router" in Settings? Close Settings and open it again; if it is still missing, reload the page (Ctrl+R), then check **Settings → Plugins** for a failed sync and hit retry.
 
 ## How it works
 
-The Host half `index.js` wraps `globalThis.fetch` in-process: only matching OpenRouter requests get `provider.only` / `provider.allow_fallbacks` merged in; everything else passes through. The browser half `client.js` registers one `settings.section`, and the two halves read and write state through DSH's authenticated channel `POST /api/openrouter-provider`.
+The Host half `index.js` wraps `globalThis.fetch` in-process: only matching OpenRouter requests get `provider.order` and `provider.allow_fallbacks: false` merged in; everything else passes through. The browser half `client.js` registers one `settings.section`, and the two halves read and write state through DSH's authenticated channel `POST /api/openrouter-provider`.
 
 The provider list comes from `GET /api/v1/models/<id>/endpoints` (cached for 60 seconds) and the model catalog from `GET /api/v1/models` (cached for 10 minutes); when an endpoint is unavailable the plugin scrapes the model page HTML as a fallback. Sizes and colors follow the official DSH settings page tokens and specs.
 

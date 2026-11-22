@@ -63,8 +63,8 @@ const PROVIDERS = [
   { tag: 'fireworks/spot', providerName: 'Fireworks', quantization: '', contextLength: 1048576, promptPerMillion: 0.21, completionPerMillion: 0.84, uptimeLast30m: null, degraded: true },
 ]
 const RULES = {
-  '*': { only: ['deepseek'], allowFallbacks: true },
-  'deepseek/deepseek-v4.1-flash-1017': { only: ['stepfun/fp8', 'wafer/us'], allowFallbacks: false },
+  '*': { order: ['deepseek'] },
+  'deepseek/deepseek-v4.1-flash-1017': { order: ['stepfun/fp8', 'wafer/us'] },
 }
 const SNAPSHOT = {
   rules: RULES,
@@ -85,15 +85,33 @@ const MODELS = [
   { id: 'openrouter/auto', name: 'Auto Router', contextWindow: 2000000, promptPerMillion: 0, completionPerMillion: 0, alias: false, router: true },
 ]
 
+const MANY_PROVIDERS = Array.from({ length: 10 }, (_, index) => ({
+  tag: `provider${index}/fp8`,
+  providerName: `Provider ${index}`,
+  quantization: 'fp8',
+  contextLength: 1048576,
+  promptPerMillion: 0.05 * (index + 1),
+  completionPerMillion: 0.4,
+  uptimeLast30m: 99,
+  degraded: false,
+}))
+
+const TIER_PROVIDERS = [
+  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', serviceTier: '', contextLength: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, degraded: false },
+  { tag: 'fireworks/flex', providerName: 'Fireworks', quantization: 'fp8', serviceTier: 'flex', contextLength: 1048576, promptPerMillion: 0.02, completionPerMillion: 0.3, uptimeLast30m: 99, degraded: false },
+]
+
 const BASE = {
   phase: 'ready',
   snapshot: SNAPSHOT,
   view: 'list',
   notice: null,
   busy: false,
-  draft: { model: 'deepseek/deepseek-v4.1-flash-1017', providers: ['stepfun/fp8', 'wafer/us'], allowFallbacks: false },
+  draft: { model: 'deepseek/deepseek-v4.1-flash-1017', providers: ['stepfun/fp8', 'wafer/us'] },
   storedKey: '',
   confirmDelete: false,
+  expanded: false,
+  dragIndex: null,
   catalog: CATALOG,
   catalogPhase: 'ready',
   catalogError: null,
@@ -156,8 +174,9 @@ const scenarios = [
   ['编辑（清单就绪）', pageWith({ view: 'editor' })],
   ['编辑（清单加载中）', pageWith({ view: 'editor', catalog: null, catalogPhase: 'loading' })],
   ['编辑（清单失败）', pageWith({ view: 'editor', catalog: null, catalogPhase: 'error', catalogError: '接口：404' })],
-  ['编辑（别名模型）', pageWith({ view: 'editor', draft: { model: '~deepseek/deepseek-flash-latest', providers: [], allowFallbacks: false }, catalog: { ...CATALOG, providers: [], emptyReason: 'alias' } })],
-  ['编辑（所有模型）', pageWith({ view: 'editor', draft: { model: '*', providers: ['deepseek'], allowFallbacks: true }, catalog: null, catalogPhase: 'idle' })],
+  ['编辑（别名模型）', pageWith({ view: 'editor', draft: { model: '~deepseek/deepseek-flash-latest', providers: [] }, catalog: { ...CATALOG, providers: [], emptyReason: 'alias' } })],
+  ['编辑（所有模型）', pageWith({ view: 'editor', draft: { model: '*', providers: ['deepseek'] }, catalog: null, catalogPhase: 'idle' })],
+  ['编辑（供应商很多）', pageWith({ view: 'editor', catalog: { ...CATALOG, providers: MANY_PROVIDERS } })],
   ['编辑（删除确认）', pageWith({ view: 'editor', confirmDelete: true })],
   ['编辑（未选供应商）', pageWith({ view: 'editor', draft: { providers: [] } })],
   ['编辑（手动输入非法）', pageWith({ view: 'editor', manualInput: 'bad slug!!', manualError: '格式不正确：bad slug!!' })],
@@ -216,8 +235,12 @@ try {
   check('已勾选行带 data-selected', rows.some(node => node.props?.['data-selected'] === 'true'))
   check('未勾选行带 data-selected=false', rows.some(node => node.props?.['data-selected'] === 'false'))
 
-  const tags = nodes.filter(node => node.props?.className === 'dop-removable')
+  const tags = nodes.filter(node => node.props?.className === 'dop-removable dop-orderTag')
   check('已选供应商是标签行', tags.length === 2, String(tags.length))
+  const firstTagText = textOf(tags[0] ?? null)
+  const secondTagText = textOf(tags[1] ?? null)
+  check('第 1 个标签标首选、第 2 个标回退', firstTagText.includes('首选') && secondTagText.includes('回退'), `${firstTagText} | ${secondTagText}`)
+  check('标签带拖拽手柄', tags.every(node => flatten(node).some(child => child.props?.className === 'dop-dragHandle')))
   const removeButton = flatten(tags[0]).find(node => node.props?.className === 'dop-tagButton')
   check('标签可单独移除', removeButton !== undefined && String(removeButton.props['aria-label']).includes('stepfun/fp8'))
 
@@ -247,13 +270,30 @@ try {
   check('失败：给出原因与重试', failed.some(node => textOf(node).includes('接口：404')) && failed.some(node => node.type === 'button' && textOf(node) === '重试'))
 
   const alias = flatten(render(pageWith({ view: 'editor', draft: { model: '~deepseek/deepseek-flash-latest', providers: [] }, catalog: { ...CATALOG, providers: [], emptyReason: 'alias' } })))
-  check('别名：就地引导选具体模型', alias.some(node => textOf(node).includes('别名没有固定的供应商清单')) && alias.some(node => node.type === 'button' && textOf(node) === '改选具体模型'))
+  check('别名：只给一行手动填写提示', alias.some(node => textOf(node).includes('别名没有候选清单')) && !alias.some(node => node.type === 'button' && textOf(node) === '改选具体模型'))
 
   const all = flatten(render(pageWith({ view: 'editor', draft: { model: '*', providers: ['deepseek'] }, catalog: null, catalogPhase: 'idle' })))
-  check('所有模型：给出直填说明', all.some(node => textOf(node).includes('所有模型没有按模型的候选清单')))
+  check('所有模型：给出直填说明', all.some(node => textOf(node).includes('每个模型的供应商不同')))
+
+  const tierChips = flatten(render(pageWith({ view: 'editor' }))).filter(node => node.props?.className === 'dop-tierChip')
+  check('服务层级有三个选项', tierChips.length === 3, String(tierChips.length))
+
+  const flex = flatten(render(pageWith({ view: 'editor', draft: { serviceTier: 'flex' }, catalog: { ...CATALOG, providers: TIER_PROVIDERS } })))
+  const flexRows = flex.filter(node => node.props?.className === 'dop-row')
+  check('flex 档只显示 flex 端点', flexRows.length === 1 && textOf(flexRows[0]).includes('fireworks/flex'), String(flexRows.length))
+  check('flex 档给出优劣提示', flex.some(node => textOf(node).includes('flex 更便宜')))
 
   const unknown = flatten(render(pageWith({ view: 'editor', draft: { providers: ['stepfun/fp8', 'my/custom'] } })))
   check('清单外 slug 就地提示', unknown.some(node => textOf(node).includes('清单里没有这些 slug')))
+
+  const many = flatten(render(pageWith({ view: 'editor', catalog: { ...CATALOG, providers: MANY_PROVIDERS } })))
+  check('供应商超过 8 家时只渲染 8 行', many.filter(node => node.props?.className === 'dop-row').length === 8, String(many.filter(node => node.props?.className === 'dop-row').length))
+  const more = many.find(node => node.props?.className === 'dop-tableMore')
+  check('表格底部出现展开按钮', more !== undefined && textOf(more).includes('展开其余 2 家'), textOf(more ?? null))
+
+  const expanded = flatten(render(pageWith({ view: 'editor', expanded: true, catalog: { ...CATALOG, providers: MANY_PROVIDERS } })))
+  check('展开后渲染全部 10 行', expanded.filter(node => node.props?.className === 'dop-row').length === 10)
+  check('展开后按钮变成收起', expanded.some(node => node.props?.className === 'dop-tableMore' && textOf(node).includes('收起')))
 } catch (error) {
   check('编辑页状态核对', false, error.message)
 }

@@ -35,29 +35,43 @@
       "x": 0,
       "y": 920,
       "w": 612,
-      "h": 1170,
+      "h": 1271,
       "title": "指定供应商"
     },
     "Editor-alias.dc.html": {
       "x": 692,
       "y": 920,
       "w": 612,
-      "h": 780,
+      "h": 540,
       "title": "别名模型"
     },
     "Narrow.dc.html": {
       "x": 1384,
       "y": 920,
       "w": 390,
-      "h": 1210,
+      "h": 1196,
       "title": "窄宽"
     },
     "No-list.dc.html": {
       "x": 0,
       "y": 2250,
       "w": 612,
-      "h": 880,
+      "h": 830,
       "title": "缺失与通配"
+    },
+    "Editor-expanded.dc.html": {
+      "x": 692,
+      "y": 1500,
+      "w": 612,
+      "h": 1545,
+      "title": "展开全部"
+    },
+    "Tier-flex.dc.html": {
+      "x": 1384,
+      "y": 2250,
+      "w": 612,
+      "h": 260,
+      "title": "省钱档"
     }
   },
   "order": [
@@ -65,8 +79,10 @@
     "List-empty.dc.html",
     "Picker.dc.html",
     "Editor.dc.html",
+    "Editor-expanded.dc.html",
     "Editor-alias.dc.html",
     "Narrow.dc.html",
+    "Tier-flex.dc.html",
     "No-list.dc.html"
   ],
   "notes": {

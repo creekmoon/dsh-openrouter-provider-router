@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>省钱档</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--canvas)}
+:root{
+  --canvas:#eceef1;--paper:#ffffff;--module:#f5f6f7;--selected:#f5f6f7;--hover:rgba(38,49,72,.06);
+  --line1:rgba(0,0,0,.04);--line2:rgba(0,0,0,.10);--line3:rgba(0,0,0,.12);--line4:rgba(0,0,0,.16);
+  --ink1:#0f1115;--ink2:#61666b;--ink3:#81858c;--ink4:#adb2b8;
+  --primary:#0f1115;--business:#4174e6;--success:#22c55e;--warn:#dd8629;--error:#ec1313;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --panel-shadow:0 0 0 0.5px var(--line4),0 3px 8px 0 rgba(0,0,0,.04),0 0 20px 0 rgba(0,0,0,.05);
+}
+</style>
+</helmet>
+<div style="width:612px;height:260px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
+  <div style="display:flex;flex-direction:column;gap:12px;max-width:720px">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span style="font-size:12px;line-height:18px;color:var(--ink3)">服务层级</span>
+      <span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border:0.5px solid var(--line3);border-radius:8px;font-size:11px;line-height:16px;color:var(--ink2)">标准 41</span>
+      <span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border:0.5px solid var(--business);border-radius:8px;font-size:11px;line-height:16px;color:var(--business)">省钱 flex 3</span>
+      <span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border:0.5px solid var(--line3);border-radius:8px;font-size:11px;line-height:16px;color:var(--ink2)">更快 priority 2</span>
+    </div>
+    <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink2)">flex 更便宜，但忙时会被降优先级，延迟可能变长；这个模型没有 flex 端点时请求会失败。</p>
+    <div style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:0.5px solid var(--line4);border-radius:16px;background:var(--module)">
+      <span style="font-size:12px;line-height:18px;color:var(--ink3)">选出 flex 后，表格只列 flex 端点：</span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:14px;line-height:22px">
+        <span style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--business);background:var(--business)"></span>
+        <span>Particle AI</span>
+        <span style="font-family:'SF Mono',Consolas,monospace;font-size:12px;line-height:18px;color:var(--ink3)">particle-ai/us/flex · $0.030 / $0.275 · 上下文 1.05M</span>
+      </span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:14px;line-height:22px">
+        <span style="width:16px;height:16px;border-radius:4px;border:0.5px solid var(--line4)"></span>
+        <span>DeepInfra</span>
+        <span style="font-family:'SF Mono',Consolas,monospace;font-size:12px;line-height:18px;color:var(--ink3)">deepinfra/fp8/flex · $0.040 / $0.300 · 上下文 1.05M</span>
+      </span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {}
+  }
+}
+</script>
+</body>
+</html>

@@ -24,7 +24,7 @@ a:hover{color:var(--ink1)}
 input::placeholder{color:var(--ink4)}
 </style>
 </helmet>
-<div style="width:612px;height:780px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
+<div style="width:612px;height:540px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
   <div style="display:flex;flex-direction:column;max-width:720px">
     <a href="Main.dc.html" style="align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:18px;font-size:12.5px;line-height:18px;color:var(--ink3)">
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2L3 6l4 4"/></svg>
@@ -55,11 +55,7 @@ input::placeholder{color:var(--ink4)}
         <span style="font-size:12px;line-height:18px;color:var(--ink2)">已选 0 家</span>
       </div>
 
-      <div style="padding:14px 16px;border-radius:16px;background:var(--module);display:flex;flex-direction:column;gap:12px">
-        <span style="font-size:14px;line-height:22px;font-weight:500">别名没有固定的供应商清单</span>
-        <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink2)">别名指向「同家族最新的具体模型」，所以清单随之变动。先选一个具体模型，再为它挑供应商，规则才不会失配。</p>
-        <a href="Picker.dc.html" style="align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 10px;border:0.5px solid var(--line3);border-radius:8px;background:var(--paper);font-size:12px;line-height:18px;color:var(--ink1)">改选具体模型</a>
-      </div>
+      <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink2)">别名没有候选清单，手动填供应商 slug。</p>
 
       <div style="display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;align-items:center;gap:8px">
@@ -67,21 +63,6 @@ input::placeholder{color:var(--ink4)}
           <button type="button" style="flex:none;height:28px;padding:0 10px;border:0.5px solid var(--line3);border-radius:8px;background:transparent;font-family:var(--sans);font-size:12px;line-height:18px;color:var(--ink1);cursor:pointer">添加</button>
         </div>
         <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink3)">挂在别名上的规则，作用在别名最终解析到的具体模型；填的 slug 是否可用取决于它。</p>
-      </div>
-    </div>
-
-    <div style="display:flex;flex-direction:column;gap:12px;margin-top:32px">
-      <h2 style="margin:0;font-size:14px;line-height:20px;font-weight:500">规则行为</h2>
-      <div style="display:flex;align-items:flex-start;gap:16px;padding:12px 14px;border:0.5px solid var(--line4);border-radius:20px;background:var(--paper)">
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
-          <span style="font-size:14px;line-height:22px;font-weight:500">允许回退</span>
-          <span style="font-size:12px;line-height:18px;color:var(--ink2)">开启后，名单外的供应商仍可接管失败的请求；关闭后只发给上面这几家，可预测但更容易失败。</span>
-        </div>
-        <button type="button" role="switch" aria-checked="false" aria-label="允许回退" style="flex:none;display:inline-flex;align-items:center;height:20px;padding:0;border:none;background:none;cursor:pointer">
-          <span style="position:relative;width:36px;height:20px;border-radius:999px;background:#d4d4d4">
-            <span style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--paper)"></span>
-          </span>
-        </button>
       </div>
     </div>
 
@@ -94,7 +75,7 @@ input::placeholder{color:var(--ink4)}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":780}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":540}}'>
 class Component extends DCLogic {
   renderVals() {
     return {}

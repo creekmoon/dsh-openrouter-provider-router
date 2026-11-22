@@ -40,20 +40,25 @@ alwaysApply: false
 [推荐] Host 半只认自己的目标：`openrouter.ai` 的 `POST /api/v1/chat/completions`、body 是 JSON 字符串、命中规则才改写；其余请求原样放行。
   背后规律：插件是在进程内替换全局 `fetch`，判定一旦放宽，DeepSeek 官方、Kimi 等其它渠道都会被误伤，且用户无法从界面察觉。
   何时可偏离：OpenRouter 新增等价端点时，先在 `test/verify-host.mjs` 补一条"非目标主机/非 JSON body 原样放行"的用例，再扩判定。
-  参考实现：`index.js:190`（`rewriteFetchRequest`）、`index.js:160`（`matchRule`）
+  参考实现：`index.js:191`（`rewriteFetchRequest`）、`index.js:161`（`matchRule`）
 
 [推荐] 改写链上任何解析失败都退回原请求，不向外抛错，日志走 `logger.debug` 并注明"可能是正常情况无须理会"。
   背后规律：这个函数跑在每一次模型请求的关键路径上，抛错等于替用户中断推理；请求体不是 JSON、规则文件被手改坏都属于可预期的日常情况。
-  参考实现：`index.js:199-202`
+  参考实现：`index.js:200-203`
 
 [推荐] 注册一切资源都用 `ctx.effect`，并返回清理函数；还原全局对象前先确认它仍是自己装的那一个版本。
   背后规律：插件会被禁用、重载、热更新，清理函数不幂等就会把别人的 `fetch` 一起还原掉。
-  参考实现：`index.js:211`（`installFetchPatch`）、`index.js:223-225`、`index.js:757-758`
+  参考实现：`index.js:212`（`installFetchPatch`）、`index.js:224-226`、`index.js:758-759`
 
 [推荐] 两半共用的形态（`PROVIDER_SLUG`、`ALL_MODELS`）各自声明一份，并在注释里点明"与另一半保持一致"。
   背后规律：两半是独立加载的模块，没有共享模块可引；抽公共文件反而要求构建或额外的加载协商，违背"无构建步骤"。
   何时可偏离：同一常量出现第三份时，再考虑抽成 `shared.js` 并确认 DSH 能解析该相对导入。
-  参考实现：`client.js:20-24`、`index.js` 顶部常量区
+  参考实现：`client.js:15-26`、`index.js` 顶部常量区
+
+[推荐] 供应商顺序就是优先级：规则只存 `order`，请求只补 `provider.order` 与 `provider.allow_fallbacks: false`。
+  背后规律：OpenRouter 的 `only` 只是白名单、不保证尝试顺序，而 `allow_fallbacks` 默认 `true` 会让名单外接管——只有「有序 + 固定关闭回退」才等于「按你排的顺序钉住」。
+  何时可偏离：需要「优先某家、挂了随便换」的软钉住时，那不是本插件的语义，应该不建规则让 OpenRouter 自动路由。
+  参考实现：`index.js:176`（`withProviderRouting`）、`index.js:161`（`matchRule`）
 
 [推荐] 不引入构建步骤、不引入运行时依赖。
   背后规律：DSH 直接加载仓库里的 `index.js` / `client.js`，加了构建就得让每个使用者先跑一次，插件的主要成本会从"安装"变成"编译"。
@@ -68,12 +73,12 @@ alwaysApply: false
 [硬约束] 界面可见文案一律走 `t('key')`，`zh` / `en` 两套字典键必须一一对应；代码区（注释除外）不得出现中文。
   违反后果：DSH 的语言切换是实时的，写死的文案在切语言后不会变；只写一侧的键会在另一种语言下把键名直接显示给用户。
   突破路径：确实需要中文的场景（例如只给中文用户的日志）走 `logger`，不要进界面；新增文案时两处相邻添加。
-  参考实现：`client.js:26`（zh）、`client.js:134`（en）、闸门 `test/audit-client.mjs:53`（字典外无中文）
+  参考实现：`client.js:28`（zh）、`client.js:138`（en）、闸门 `test/audit-client.mjs:53`（字典外无中文）
 
 [硬约束] 拼接文案里用到的标点也必须来自字典（`listSeparator` / `labelSeparator`），不要把「、」「：」写在模板串里。
   违反后果：英文界面会出现中文全角标点，属于最容易被用户发现的粗糙点（本仓库修过两处：手填 slug 报错、清单外 slug 提示）。
   突破路径：新增一种拼接形态时，成对补字典键（中文全角 / 英文半角 + 空格）。
-  参考实现：`client.js:75-76`、`client.js:183-184`、使用点 `client.js:866` 与 `client.js:1200`
+  参考实现：`client.js:85-86`、`client.js:195-196`、使用点 `client.js:891` 与 `client.js:1265`
 
 [推荐] `locale/*.json` 的 `meta.title` / `meta.description` 双语齐备：英文句首大写、描述里写准确入口名（与界面菜单文案一致）。
   背后规律：这份元数据是插件清单里唯一由宿主读取的展示信息，写错入口名会让用户按图索骥找不到入口。
@@ -99,7 +104,8 @@ alwaysApply: false
 |---|---|---|
 | 供应商路由器 | provider router | 设置页与插件清单的统一叫法 |
 | 指定 | pin | 一条"模型 → 供应商"规则 |
-| 回退 | fallback | 对应请求体的 `allow_fallbacks` |
+| 回退 | fallback | 名单内按顺序尝试的后续供应商；名单外永不接管 |
+| 服务层级 | service tier | OpenRouter 的 `service_tier`：standard / flex / priority，整条请求的取舍 |
 | 清单 / 编辑 / 选模型 | list / editor / picker | 三个视图，代码里也是这三个词 |
 | 可用性 | uptime | 近 30 分钟成功比例 |
 
@@ -150,12 +156,13 @@ alwaysApply: false
 
 | 主题 | 位置 |
 |---|---|
-| 浏览器模块注册与 id | `client.js:8`、`client.js:1401`（`ctx.slots.inject` / `register`） |
-| 中英文字典 | `client.js:26`（zh）、`client.js:134`（en） |
-| 拼接标点 | `client.js:75-76`、`client.js:183-184` |
-| fetch 拦截与放行 | `index.js:190`、`index.js:211`、`index.js:223` |
-| RPC 契约 | `index.js:694`（`dispatch`）、`index.js:703`（注册路由） |
-| 插件入口与清理 | `index.js:738`、`index.js:757-758` |
+| 浏览器模块注册与 id | `client.js:8`、`client.js:1447`（`ctx.slots.inject` / `register`） |
+| 中英文字典 | `client.js:28`（zh）、`client.js:138`（en） |
+| 拼接标点 | `client.js:85-86`、`client.js:195-196` |
+| 顺序即优先级 | `index.js:176`（`withProviderRouting`）、`index.js:612`（`providerSlugsOf`） |
+| fetch 拦截与放行 | `index.js:191`、`index.js:212`、`index.js:224` |
+| RPC 契约 | `index.js:695`（`dispatch`）、`index.js:704`（注册路由） |
+| 插件入口与清理 | `index.js:739`、`index.js:758-759` |
 | 离线闸门 | `test/run.mjs`、`test/audit-client.mjs`、`test/check-docs.mjs` |
 | 发布流水线 | `.github/workflows/publish.yml` |
 | 双份文档 | `README.md`、`README.en.md` |

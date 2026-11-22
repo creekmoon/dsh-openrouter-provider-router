@@ -4,7 +4,7 @@
 
 给 DeepSeek Harness 用的插件：在设置里把某个 OpenRouter 模型固定到你指定的几家上游供应商。
 
-OpenRouter 默认会在同一模型的多个供应商之间自己挑、自己回退。同一个模型，不同供应商的价格、精度、上下文和可用性差别很大 —— 这个插件把「谁来回这个请求」写死，落成请求体里的 `provider.only` 与 `allow_fallbacks`。
+OpenRouter 默认会在同一模型的多个供应商之间自己挑、自己回退。同一个模型，不同供应商的价格、精度、上下文和可用性差别很大 —— 这个插件把「谁来回这个请求、按什么顺序」写死，落成请求体里的 `provider.order` 与 `provider.allow_fallbacks: false`。
 
 **安装方式**：已发布到 npm，在 **插件 → 添加插件** 里填包名 `@creekmoon/dsh-openrouter-provider-router` 即可。
 
@@ -48,11 +48,11 @@ Gitee 镜像：`https://gitee.com/creekmoon/dsh-openrouter-provider-router.git`�
 
 ![指定清单](docs/screenshots/provider-router-list.png)
 
-编辑页先确认模型，再在供应商表格里勾选。勾选的行浅底高亮，已选的供应商会以可移除的标签排在表格上方。
+编辑页先确认模型，再在供应商表格里勾选。勾选顺序就是尝试顺序：第 1 家是首选，其余是回退，标签可以直接拖动调整。表格按输入价升序，超过 8 家时先折叠，点底部的「展开其余 N 家」看全部。表格上方可以选**服务层级**：标准 / 省钱 flex / 更快 priority——选 flex 或 priority 后，保存的规则会随请求带上 `service_tier`；flex 更便宜但忙时会被降优先级。
 
 ![指定供应商](docs/screenshots/provider-router-editor.png)
 
-换模型时第一项是「所有 OpenRouter 模型」（通配，覆盖全部模型），也可以搜索名称/id，或直接粘贴 OpenRouter 模型页地址。
+换模型时第一项是「所有 OpenRouter 模型」（通配，覆盖全部模型），也可以搜索名称/id，或直接粘贴 OpenRouter 模型页地址。选别名模型时，编辑页会按 OpenRouter 的 `alias_target` 显示它指向的具体模型的供应商清单（别名自己没有 endpoints）。
 
 ![选择模型](docs/screenshots/provider-router-picker.png)
 
@@ -70,29 +70,34 @@ Gitee 镜像：`https://gitee.com/creekmoon/dsh-openrouter-provider-router.git`�
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "rules": {
-    "deepseek/deepseek-v4.1-flash-1017": { "only": ["stepfun/fp8"], "allowFallbacks": false },
-    "*": { "only": ["deepseek", "novita/fp8"], "allowFallbacks": true }
+    "deepseek/deepseek-v4.1-flash-1017": { "order": ["stepfun/fp8", "wafer/us"] },
+    "*": { "order": ["deepseek", "novita/fp8"] }
   }
 }
 ```
 
 - 键是模型 id，`*` 表示所有 OpenRouter 模型；单独指定的模型优先于 `*`。
-- `only` 是供应商白名单，`allowFallbacks` 对应请求体里的 `provider.allow_fallbacks`。
-- 手改这个文件也可以，页面下次打开会读到最新内容。
+- `order` 是供应商顺序，**顺序即优先级**：第 1 家是首选，后面依次回退。
+- 可选 `serviceTier`：`flex` 或 `priority`；不写就是标准档。
+- 别名规则会额外存一条 `target`（OpenRouter 目录里的 `alias_target`）：发请求时用它替换 `model`，所以实际发给 OpenRouter 的是具体模型，不是 `~alias`。别名指向会变，钉住时等于快照当前解析结果；要跟最新，重新保存一次即可刷新。
+- 插件发请求时只带 `provider.order`，并把 `provider.allow_fallbacks` 固定为 `false` —— 名单外永不接管，名单内全部不可用时请求直接失败。
+- 旧版文件（`version: 1`、用 `only`）仍可读：读进来会把 `only` 当成顺序，保存后自动升级成 `version: 2`。
+- 手改这个文件也可以，不需要重启：下一次打开设置（或任何一个页面操作触发读取）就会读到最新内容。
 
-## 不生效时先看这三条
+## 不生效时先看这几条
 
 - **默认模型是别名**：规则按请求里的 `model` 精确匹配（只忽略 `~` 前缀）。会话默认模型是 `~deepseek/deepseek-flash-latest`、而你把规则挂在具体模型上，就不会命中；保存后清单页状态行会明确提示这一点。
 - **请求没走 OpenRouter**：DeepSeek 官方、Kimi 等其它渠道不受影响。
 - **返回 4xx**：这个 slug 不服务该模型，回到编辑页换成表格里勾得到的供应商。
+- **名单内全挂**：请求直接失败，不会偷偷换到名单外。恢复方式：回编辑页加一家供应商，或删掉这条指定回到自动路由。
 
 装完设置里没有出现「供应商路由器」？先关掉设置重新打开；仍然是空的就整页刷新（Ctrl+R），再到 **设置 → 插件** 的插件列表看有没有同步失败，点重试。
 
 ## 怎么实现的
 
-Host 半 `index.js` 在进程内包了一层 `globalThis.fetch`：只有命中规则的 OpenRouter 请求才会被合并进 `provider.only` / `provider.allow_fallbacks`，其余原样放行。浏览器半 `client.js` 注册一个 `settings.section`，两半通过 DSH 的认证通道 `POST /api/openrouter-provider` 读写状态。
+Host 半 `index.js` 在进程内包了一层 `globalThis.fetch`：只有命中规则的 OpenRouter 请求才会被补上 `provider.order` 与 `provider.allow_fallbacks: false`，其余原样放行。浏览器半 `client.js` 注册一个 `settings.section`，两半通过 DSH 的认证通道 `POST /api/openrouter-provider` 读写状态。
 
 供应商清单来自 `GET /api/v1/models/<id>/endpoints`（缓存 60 秒），模型目录来自 `GET /api/v1/models`（缓存 10 分钟）；接口不可用时抓模型页 HTML 兜底。界面尺寸与配色沿用 DSH 官方设置页的令牌与规格。
 

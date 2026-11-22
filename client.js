@@ -20,6 +20,8 @@ window.__ModuleLoader__.load({
     const ALL_MODELS = '*'
     /** 模型目录一次最多渲染多少行 */
     const MODEL_LIST_LIMIT = 80
+    /** 供应商表格收起时最多显示多少行 */
+    const PROVIDER_ROW_LIMIT = 8
     /** 供应商 slug 形态，与 Host 的 PROVIDER_SLUG 保持一致 */
     const PROVIDER_SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?:\/[A-Za-z0-9._-]{1,64}){0,2}$/
 
@@ -41,20 +43,29 @@ window.__ModuleLoader__.load({
       handsTo: '交给',
       tagWildcard: '通配',
       tagDefault: '当前默认',
-      tagFallbacks: '允许回退',
-      tagNoFallbacks: '不回退',
+      tagPrimary: '首选',
+      tagFallback: '回退',
       tagAlias: 'Latest 别名',
       tagRouter: '路由',
       tagDegraded: '状态异常',
       edit: '编辑',
       remove: '删除',
+      reorder: '调整顺序',
 
       backToList: '供应商路由器',
       editorTitle: '指定供应商',
-      editorIntro: '勾选要用的供应商；清单按输入价从低到高排。',
+      editorIntro: '勾选要用的供应商，按顺序尝试：第 1 家是首选，后面依次回退；清单按输入价从低到高排。',
       sectionModel: '模型',
       sectionProviders: '供应商',
-      sectionBehavior: '规则行为',
+      sectionTier: '服务层级',
+      tierDefault: '标准',
+      tierFlex: '省钱 flex',
+      tierPriority: '更快 priority',
+      flexHint: 'flex 更便宜，但忙时会被降优先级，延迟可能变长；这个模型没有 flex 端点时请求会失败。',
+      priorityHint: 'priority 优先处理，按更高的价格计费。',
+      tierEmpty: '这个层级没有可用端点，换回标准档试试。',
+      orderHint: '拖动标签可调整顺序：第 1 家是首选，其余是回退。',
+      fallbackNote: '回退是 OpenRouter 的 fallback 机制：首选不可用时按顺序换下一家，全部不可用则请求失败。',
       changeModel: '更换',
       pickModel: '选择模型',
       pickModelFirst: '先选择模型，再挑供应商。',
@@ -62,8 +73,14 @@ window.__ModuleLoader__.load({
       ofTotalPrefix: ' / 共 ',
       countSuffix: ' 家',
       clear: '清空',
-      servingSuffix: ' 家可服务这个模型',
-      sortInput: '输入价 ↑',
+      showFirstPrefix: '显示前 ',
+      showFirstSuffix: ' 家',
+      showAllPrefix: '全部 ',
+      showAllSuffix: ' 家',
+      expandPrefix: '展开其余 ',
+      expandSuffix: ' 家',
+      collapse: '收起',
+      sortInput: '按输入价升序',
       tableProvider: '供应商',
       tableInput: '输入 $',
       tableOutput: '输出 $',
@@ -76,8 +93,6 @@ window.__ModuleLoader__.load({
       labelSeparator: '：',
       notInCatalog: '清单里没有这些 slug',
       notInCatalogHint: '拼写可能有误；保存后仍会按原样生效。',
-      allowFallbacks: '允许回退',
-      allowFallbacksDesc: '开启后，名单外的供应商仍可接管失败的请求；关闭后只发给上面这几家，可预测但更容易失败。',
       atLeastOne: '至少选 1 家供应商才能保存',
 
       unsaved: '未保存修改',
@@ -99,13 +114,10 @@ window.__ModuleLoader__.load({
       catalogErrorTitle: '读不到这个模型的供应商清单',
       catalogErrorHint: '手填的 slug 不受影响，保存后仍按你填的生效。',
       retry: '重试',
-      aliasTitle: '别名没有固定的供应商清单',
-      aliasText: '别名指向「同家族最新的具体模型」，所以清单随之变动。先选一个具体模型，再为它挑供应商。',
-      routerTitle: '路由模型没有固定的供应商清单',
-      routerText: '路由模型由 OpenRouter 按请求决定实际模型，没有候选清单可挑。',
-      pickConcrete: '改选具体模型',
-      allScopeTitle: '所有模型没有按模型的候选清单',
-      allScopeText: '每个模型能服务的供应商不同，所以这里直接填 slug；填错不会拦住保存，但请求会返回 4xx。',
+      aliasHint: '别名没有候选清单，手动填供应商 slug。',
+      aliasTargetPrefix: '别名指向 ',
+      routerHint: '路由模型没有候选清单，手动填供应商 slug。',
+      allScopeHint: '每个模型的供应商不同，手动填 slug；填错会返回 4xx。',
       noProviders: '该模型没有可用供应商，确认模型 id 是否正确。',
 
       pickerTitle: '选择模型',
@@ -149,20 +161,29 @@ window.__ModuleLoader__.load({
       handsTo: 'to',
       tagWildcard: 'wildcard',
       tagDefault: 'current default',
-      tagFallbacks: 'fallbacks on',
-      tagNoFallbacks: 'no fallbacks',
+      tagPrimary: 'primary',
+      tagFallback: 'fallback',
       tagAlias: 'latest alias',
       tagRouter: 'router',
       tagDegraded: 'degraded',
       edit: 'Edit',
       remove: 'Delete',
+      reorder: 'Reorder',
 
       backToList: 'Provider router',
       editorTitle: 'Pin providers',
-      editorIntro: 'Tick the providers to use; the list is sorted by input price.',
+      editorIntro: 'Tick the providers to use; they are tried in order — the first is the primary, the rest are fallbacks. The list is sorted by input price.',
       sectionModel: 'Model',
       sectionProviders: 'Providers',
-      sectionBehavior: 'Rule behaviour',
+      sectionTier: 'Service tier',
+      tierDefault: 'Standard',
+      tierFlex: 'Cheaper (flex)',
+      tierPriority: 'Faster (priority)',
+      flexHint: 'flex is cheaper but gets lower priority when busy, so latency can grow; the request fails if this model has no flex endpoint.',
+      priorityHint: 'priority is processed first and billed at a higher rate.',
+      tierEmpty: 'No endpoints at this tier; switch back to standard.',
+      orderHint: 'Drag tags to reorder: the first is the primary, the rest are fallbacks.',
+      fallbackNote: 'Fallback is OpenRouter’s own mechanism: when the primary is unavailable it tries the next provider in order; if all fail the request fails.',
       changeModel: 'Change',
       pickModel: 'Pick a model',
       pickModelFirst: 'Pick a model first, then its providers.',
@@ -170,8 +191,14 @@ window.__ModuleLoader__.load({
       ofTotalPrefix: ' of ',
       countSuffix: '',
       clear: 'Clear',
-      servingSuffix: ' providers serve this model',
-      sortInput: 'input ↑',
+      showFirstPrefix: 'Showing first ',
+      showFirstSuffix: '',
+      showAllPrefix: 'All ',
+      showAllSuffix: '',
+      expandPrefix: 'Show ',
+      expandSuffix: ' more',
+      collapse: 'Collapse',
+      sortInput: 'input price ascending',
       tableProvider: 'Provider',
       tableInput: 'in $',
       tableOutput: 'out $',
@@ -184,8 +211,6 @@ window.__ModuleLoader__.load({
       labelSeparator: ': ',
       notInCatalog: 'not in this model’s list',
       notInCatalogHint: 'possibly a typo; it is still saved as typed.',
-      allowFallbacks: 'Allow fallbacks',
-      allowFallbacksDesc: 'On, providers outside the list may still take over a failed request; off, only the ones above are used.',
       atLeastOne: 'Select at least one provider to save',
 
       unsaved: 'Unsaved changes',
@@ -207,13 +232,10 @@ window.__ModuleLoader__.load({
       catalogErrorTitle: 'Could not load this model’s providers',
       catalogErrorHint: 'Typed slugs still apply; the saved rule keeps what you typed.',
       retry: 'Retry',
-      aliasTitle: 'An alias has no fixed provider list',
-      aliasText: 'An alias points at the newest concrete model in its family, so the list moves with it. Pick a concrete model first.',
-      routerTitle: 'A router model has no fixed provider list',
-      routerText: 'A router picks the real model per request, so there is no candidate list.',
-      pickConcrete: 'Pick a concrete model',
-      allScopeTitle: 'All models has no per-model candidate list',
-      allScopeText: 'Each model serves a different set of providers, so type slugs here; a wrong one still saves but returns 4xx.',
+      aliasHint: 'An alias has no provider list; type provider slugs below.',
+      aliasTargetPrefix: 'Alias target: ',
+      routerHint: 'A router model has no provider list; type provider slugs below.',
+      allScopeHint: 'Providers differ per model; type slugs below — a wrong one returns 4xx.',
       noProviders: 'No provider serves this model; check the model id.',
 
       pickerTitle: 'Pick a model',
@@ -261,8 +283,14 @@ window.__ModuleLoader__.load({
 .dop-tagAccent { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }
 .dop-tagWarn { border-color: var(--dsw-alias-state-warn-label); color: var(--dsw-alias-state-warn-label); }
 .dop-tagMuted { border-color: transparent; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-tertiary); }
-.dop-removable { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 7px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-xs); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
-.dop-removableCode { font-family: var(--ds-font-family-code, monospace); }
+.dop-removable { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-xs); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.dop-orderTag { cursor: grab; }
+.dop-orderTag[data-dragging='true'] { opacity: 0.45; }
+.dop-dragHandle { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 16px; padding: 0; border: none; background: transparent; color: var(--dsw-alias-label-caption); cursor: grab; }
+.dop-dragHandle:active { cursor: grabbing; }
+.dop-dragHandle:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; border-radius: var(--dsw-radius-xs); }
+.dop-roleBadge { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 4px; height: 16px; border-radius: var(--dsw-radius-xs); background: var(--dsw-alias-bg-module-platform); font-size: 10px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.dop-roleBadgePrimary { background: var(--dsw-alias-bg-multi-select); color: var(--dsw-alias-state-business-primary); }
 .dop-tagButton { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: none; border-radius: var(--dsw-radius-xs); background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .dop-tagButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dop-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -320,13 +348,15 @@ window.__ModuleLoader__.load({
 .dop-dot[data-tone='warn'] { background: var(--dsw-alias-state-warn-label); }
 .dop-dot[data-tone='bad'] { background: var(--dsw-alias-state-error-primary); }
 
-.dop-switch { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0; border: none; background: none; cursor: pointer; }
-.dop-switchTrack { position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--dsw-alias-state-idle-primary); transition: background-color 150ms ease; }
-.dop-switch[aria-checked='true'] .dop-switchTrack { background: var(--dsw-alias-state-business-primary); }
-.dop-switchThumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--dsw-alias-switch-thumb); transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1); }
-.dop-switch[aria-checked='true'] .dop-switchThumb { transform: translateX(16px); }
-.dop-switch[disabled] { opacity: 0.4; cursor: default; }
-.dop-behavior { display: flex; align-items: flex-start; gap: 16px; }
+.dop-orderHints { display: flex; flex-direction: column; gap: 2px; }
+.dop-tierRow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dop-tierChip { height: 24px; padding: 0 8px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm); background: transparent; font: inherit; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.dop-tierChip:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover); }
+.dop-tierChip[data-active='true'] { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }
+.dop-tierChip[disabled] { opacity: 0.4; cursor: default; }
+.dop-tableMore { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 40px; border: none; border-top: 0.5px solid var(--dsw-alias-border-l2); background: transparent; font: inherit; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); cursor: pointer; transition: background-color 120ms ease; }
+.dop-tableMore:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover); }
+.dop-tableMore[disabled] { opacity: 0.4; cursor: default; }
 
 .dop-footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
 .dop-footerStatus { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
@@ -359,13 +389,12 @@ window.__ModuleLoader__.load({
 @container (max-width: 520px) {
   .dop-colOut, .dop-colUptime { display: none; }
   .dop-columns, .dop-row { grid-template-columns: 20px minmax(0, 1fr) 52px; }
-  .dop-behavior { flex-direction: column; }
   .dop-footer { align-items: stretch; }
   .dop-footer .dop-primary, .dop-footer .dop-secondary { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dop-primary, .dop-secondary, .dop-compact, .dop-add, .dop-row, .dop-pickRow, .dop-switchThumb, .dop-switchTrack, .dop-tagButton { transition: none; }
+  .dop-primary, .dop-secondary, .dop-compact, .dop-add, .dop-row, .dop-pickRow, .dop-tagButton, .dop-tableMore { transition: none; }
 }
 `
 
@@ -405,7 +434,7 @@ window.__ModuleLoader__.load({
      * 在规则表里找一条规则，兼容 `~` 前缀的两种写法
      * @param {unknown} rules 规则表，来自 state RPC
      * @param {string} key 规则键
-     * @returns {{ key: string, only: string[], allowFallbacks: boolean } | undefined} 命中的规则，含真实键
+     * @returns {{ key: string, order: string[], serviceTier: string } | undefined} 命中的规则，含真实键
      */
     function findRule(rules, key) {
       if (!isRecord(rules)) return undefined
@@ -416,8 +445,8 @@ window.__ModuleLoader__.load({
         const rule = rules[candidate]
         return {
           key: candidate,
-          only: Array.isArray(rule?.only) ? rule.only : [],
-          allowFallbacks: rule?.allowFallbacks === true,
+          order: Array.isArray(rule?.order) ? rule.order : [],
+          serviceTier: rule?.serviceTier === 'flex' || rule?.serviceTier === 'priority' ? rule.serviceTier : '',
         }
       }
       return undefined
@@ -426,7 +455,7 @@ window.__ModuleLoader__.load({
     /**
      * 把规则表整理成清单页需要的行，通配规则排在最前
      * @param {unknown} snapshot state RPC 返回的宿主状态，含 rules
-     * @returns {Array<{ key: string, only: string[], allowFallbacks: boolean }>} 已存规则行
+     * @returns {Array<{ key: string, order: string[], serviceTier: string }>} 已存规则行
      */
     function listRules(snapshot) {
       const rules = snapshot?.rules
@@ -461,21 +490,19 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 判断草稿相对已存规则是否有改动
+     * 判断草稿相对已存规则是否有改动，顺序和服务层级也算改动
      * @param {unknown} snapshot 宿主状态，含 rules
      * @param {string} key 草稿对应的规则键
-     * @param {{ providers: string[], allowFallbacks: boolean }} draft 编辑中的草稿
+     * @param {{ providers: string[], serviceTier: string }} draft 编辑中的草稿
      * @returns {boolean} true 表示有未保存修改
      */
     function hasUnsavedChanges(snapshot, key, draft) {
       const stored = findRule(snapshot?.rules, key)
-      if (stored === undefined) return draft.providers.length > 0 || draft.allowFallbacks
-      if (stored.allowFallbacks !== draft.allowFallbacks) return true
-      if (stored.only.length !== draft.providers.length) return true
-      /* 比对步骤：两份 slug 先排序再逐项比，避免勾选顺序造成假“未保存” */
-      const storedSorted = [...stored.only].sort()
-      const draftSorted = [...draft.providers].sort()
-      return storedSorted.some((slug, index) => slug !== draftSorted[index])
+      if (stored === undefined) return draft.providers.length > 0 || (draft.serviceTier ?? '') !== ''
+      if ((stored.serviceTier ?? '') !== (draft.serviceTier ?? '')) return true
+      if (stored.order.length !== draft.providers.length) return true
+      /* 比对步骤：顺序即优先级，逐项比而不是排序后比 */
+      return stored.order.some((slug, index) => slug !== draft.providers[index])
     }
 
     /**
@@ -615,9 +642,11 @@ window.__ModuleLoader__.load({
         view: 'list',
         notice: null,
         busy: false,
-        draft: { model: '', providers: [], allowFallbacks: false },
+        draft: { model: '', providers: [], serviceTier: '' },
         storedKey: '',
         confirmDelete: false,
+        expanded: false,
+        dragIndex: null,
         catalog: null,
         catalogPhase: 'idle',
         catalogError: null,
@@ -643,13 +672,22 @@ window.__ModuleLoader__.load({
         const mounted = useRef(true)
         const [page, setPage] = useState(initialPage())
 
-        const providerRows = useMemo(() => sortProvidersByPrice(page.catalog), [page.catalog])
+        const allProviderRows = useMemo(() => sortProvidersByPrice(page.catalog), [page.catalog])
+        const providerRows = useMemo(
+          () => allProviderRows.filter(row => (row.serviceTier ?? '') === (page.draft.serviceTier ?? '')),
+          [allProviderRows, page.draft.serviceTier],
+        )
+        const tierCounts = useMemo(() => {
+          const counts = { '': 0, flex: 0, priority: 0 }
+          for (const row of allProviderRows) counts[row.serviceTier ?? ''] = (counts[row.serviceTier ?? ''] ?? 0) + 1
+          return counts
+        }, [allProviderRows])
         const savedRows = useMemo(() => listRules(page.snapshot), [page.snapshot])
         const pickerRows = useMemo(() => filterModels(page.models, page.modelFilter), [page.models, page.modelFilter])
 
         const defaultModel = defaultModelOf(page.snapshot)
         const providerTags = page.draft.providers
-        const knownSlugs = providerRows.map(row => row.tag)
+        const knownSlugs = allProviderRows.map(row => row.tag)
         const unknownSlugs = providerTags.filter(slug => !knownSlugs.includes(slug))
 
         /**
@@ -710,9 +748,10 @@ window.__ModuleLoader__.load({
               phase: 'ready',
               draft: {
                 model,
-                providers: stored?.only ?? [],
-                allowFallbacks: stored?.allowFallbacks === true,
+                providers: stored?.order ?? [],
+                serviceTier: stored?.serviceTier ?? '',
               },
+              expanded: false,
             })
           } catch (error) {
             if (signal?.aborted || !mounted.current) return
@@ -766,9 +805,10 @@ window.__ModuleLoader__.load({
             catalogError: null,
             draft: {
               model: key,
-              providers: stored?.only ?? [],
-              allowFallbacks: stored?.allowFallbacks === true,
+              providers: stored?.order ?? [],
+              serviceTier: stored?.serviceTier ?? '',
             },
+            expanded: false,
           })
           if (ruleKeyOf(key) !== ALL_MODELS) void loadProviders(key)
         }
@@ -791,7 +831,8 @@ window.__ModuleLoader__.load({
             catalog: null,
             catalogPhase: 'idle',
             catalogError: null,
-            draft: { model, providers: [], allowFallbacks: false },
+            draft: { model, providers: [], serviceTier: '' },
+            expanded: false,
           })
           if (model !== '') void loadProviders(model)
         }
@@ -818,7 +859,8 @@ window.__ModuleLoader__.load({
             catalog: null,
             catalogPhase: 'idle',
             catalogError: null,
-            draft: { ...page.draft, model },
+            draft: { ...page.draft, model, serviceTier: '' },
+            expanded: false,
           })
           if (model !== ALL_MODELS) void loadProviders(model)
         }
@@ -836,6 +878,23 @@ window.__ModuleLoader__.load({
               ? current.draft.providers.filter(item => item !== slug)
               : [...current.draft.providers, slug]
             return { ...current, notice: null, draft: { ...current.draft, providers } }
+          })
+        }
+
+        /**
+         * 把草稿里的供应商移到新位置，顺序即尝试优先级
+         * @param {number | null} from 起始下标，空值表示没有正在拖动的项
+         * @param {number} to 目标下标
+         * @returns {void}
+         */
+        const moveProvider = (from, to) => {
+          if (page.busy || from === null || from === to) return
+          setPage(current => {
+            const providers = [...current.draft.providers]
+            if (from < 0 || from >= providers.length || to < 0 || to >= providers.length) return current
+            const [moved] = providers.splice(from, 1)
+            providers.splice(to, 0, moved)
+            return { ...current, notice: null, dragIndex: null, draft: { ...current.draft, providers } }
           })
         }
 
@@ -875,7 +934,7 @@ window.__ModuleLoader__.load({
          */
         const saveDraft = async () => {
           /* 入参取自草稿，作用范围由模型键决定 */
-          const { model, providers, allowFallbacks } = page.draft
+          const { model, providers } = page.draft
           const scope = ruleKeyOf(model) === ALL_MODELS ? 'all' : 'model'
 
           /* 执行业务：保存规则，回填宿主状态并回到清单 */
@@ -884,8 +943,10 @@ window.__ModuleLoader__.load({
             const snapshot = await callRpc(ctx.connection, 'save', {
               scope,
               model: scope === 'all' ? '' : model,
-              only: providers,
-              allowFallbacks,
+              order: providers,
+              serviceTier: page.draft.serviceTier,
+              /* 别名规则带上解析结果，Host 发请求时用它替换 model */
+              target: model.startsWith('~') ? (page.catalog?.aliasTarget ?? '') : '',
             })
             if (!mounted.current) return
             /* 默认模型与这条规则不一致时降级为提示，不拦住保存 */
@@ -966,13 +1027,33 @@ window.__ModuleLoader__.load({
         }, h('path', { d: 'M7 2L3 6l4 4' }))
 
         /**
+         * 渲染拖拽手柄的六点图标
+         * @returns {unknown} svg 节点
+         */
+        const gripIcon = () => h('svg', {
+          width: 8, height: 12, viewBox: '0 0 8 12', 'aria-hidden': 'true', fill: 'currentColor',
+        }, [2, 6, 10].flatMap(y => [2, 6].map(x => h('circle', { key: `${x}-${y}`, cx: x, cy: y, r: 1 }))))
+
+        /**
+         * 渲染展开/收起的箭头
+         * @param {boolean} up true 时朝上
+         * @returns {unknown} svg 节点
+         */
+        const chevronIcon = (up) => h('svg', {
+          width: 10, height: 10, viewBox: '0 0 10 10', 'aria-hidden': 'true',
+          fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        }, h('path', { d: up ? 'M2 6l3-3 3 3' : 'M2 4l3 3 3-3' }))
+
+        /**
          * 渲染清单页里的一条指定
-         * @param {{ key: string, only: string[], allowFallbacks: boolean }} row 已存规则行
+         * @param {{ key: string, order: string[] }} row 已存规则行
          * @returns {unknown} 卡片节点
          */
         const renderRuleCard = (row) => {
           const isAll = row.key === ALL_MODELS
           const meta = isAll ? t('allModelsMeta') : t('handsTo')
+          const shown = row.order.slice(0, 2)
+          const hidden = row.order.length - shown.length
           return h('li', { key: row.key, className: 'dop-card' },
             h('div', { className: 'dop-rowHead' },
               h('div', { className: 'dop-rowMain' },
@@ -980,10 +1061,11 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dop-rowName' }, isAll ? t('allModels') : row.key),
                   isDefaultRule(row.key, defaultModel) ? tag(t('tagDefault'), 'accent') : null,
                   isAll ? tag(t('tagWildcard')) : null,
-                  tag(row.allowFallbacks ? t('tagFallbacks') : t('tagNoFallbacks'))),
+                  row.serviceTier === undefined ? null : tag(row.serviceTier)),
                 h('div', { className: 'dop-tags' },
                   h('span', { className: 'dop-meta' }, meta),
-                  row.only.map(slug => tag(slug, undefined, slug)))),
+                  shown.map((slug, index) => tag(`${index === 0 ? t('tagPrimary') : t('tagFallback')} ${slug}`, undefined, slug)),
+                  hidden > 0 ? tag(`+${hidden}`, 'muted') : null)),
               h('div', { className: 'dop-actions' },
                 h('button', {
                   type: 'button', className: 'dop-compact', disabled: page.busy,
@@ -1065,16 +1147,41 @@ window.__ModuleLoader__.load({
         }
 
         /**
-         * 渲染已选供应商标签，每项可单独移除
+         * 渲染已选供应商标签：可拖动排序、可单独移除，第 1 个是首选
          * @returns {unknown} 标签行或 null
          */
         const renderSelectedTags = () => {
           if (providerTags.length === 0) return null
           return h('div', { className: 'dop-tags' },
-            providerTags.map(slug => h('span', {
+            providerTags.map((slug, index) => h('span', {
               key: slug,
-              className: `dop-removable${PROVIDER_SLUG.test(slug) && knownSlugs.includes(slug) ? '' : ' dop-removableCode'}`,
+              className: 'dop-removable dop-orderTag',
+              draggable: !page.busy,
+              'data-dragging': page.dragIndex === index ? 'true' : 'false',
+              onDragStart: (event) => {
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData('text/plain', slug)
+                patch({ dragIndex: index })
+              },
+              onDragOver: (event) => {
+                if (page.dragIndex === null) return
+                event.preventDefault()
+              },
+              onDrop: (event) => {
+                event.preventDefault()
+                moveProvider(page.dragIndex, index)
+              },
+              onDragEnd: () => { patch({ dragIndex: null }) },
             },
+            h('button', {
+              type: 'button', className: 'dop-dragHandle', disabled: page.busy,
+              'aria-label': `${t('reorder')} ${slug}`,
+              onKeyDown: (event) => {
+                if (event.key === 'ArrowLeft') { event.preventDefault(); moveProvider(index, index - 1) }
+                if (event.key === 'ArrowRight') { event.preventDefault(); moveProvider(index, index + 1) }
+              },
+            }, gripIcon()),
+            h('span', { className: `dop-roleBadge${index === 0 ? ' dop-roleBadgePrimary' : ''}` }, index === 0 ? t('tagPrimary') : t('tagFallback')),
             slug,
             h('button', {
               type: 'button', className: 'dop-tagButton', disabled: page.busy,
@@ -1111,21 +1218,48 @@ window.__ModuleLoader__.load({
         }
 
         /**
-         * 渲染供应商表格，仅在有清单时出现
+         * 渲染服务层级选择：标准 / flex / priority，并标出各档端点数
+         * @returns {unknown} 层级行节点
+         */
+        const renderTierPicker = () => h('div', { className: 'dop-tierRow' },
+          h('span', { className: 'dop-meta' }, t('sectionTier')),
+          [['', t('tierDefault')], ['flex', t('tierFlex')], ['priority', t('tierPriority')]].map(([tier, label]) => h('button', {
+            key: tier === '' ? 'default' : tier,
+            type: 'button', className: 'dop-tierChip',
+            'data-active': page.draft.serviceTier === tier ? 'true' : 'false',
+            disabled: page.busy || (tier !== '' && (tierCounts[tier] ?? 0) === 0),
+            onClick: () => { patch({ draft: { ...page.draft, serviceTier: tier }, notice: null }) },
+          }, `${label} ${tierCounts[tier] ?? 0}`)))
+
+        /**
+         * 渲染供应商表格：按当前服务层级过滤，默认只显示前 8 家，可展开查看全部
          * @returns {unknown} 表格节点
          */
-        const renderProviderTable = () => h('div', { className: 'dop-table' },
-          h('div', { className: 'dop-tableHead' },
-            h('span', { className: 'dop-meta' }, `${providerRows.length}${t('servingSuffix')}`),
-            h('span', { className: 'dop-spacer' }),
-            h('span', { className: 'dop-tag dop-tagMuted' }, t('sortInput'))),
-          h('div', { className: 'dop-columns' },
-            h('span', null, ''),
-            h('span', null, t('tableProvider')),
-            h('span', { style: { textAlign: 'right' } }, t('tableInput')),
-            h('span', { className: 'dop-colOut', style: { textAlign: 'right' } }, t('tableOutput')),
-            h('span', { className: 'dop-colUptime', style: { textAlign: 'right' } }, t('tableUptime'))),
-          providerRows.map(renderProviderRow))
+        const renderProviderTable = () => {
+          const shown = page.expanded ? providerRows : providerRows.slice(0, PROVIDER_ROW_LIMIT)
+          const hidden = providerRows.length - shown.length
+          const scope = page.expanded
+            ? `${t('showAllPrefix')}${providerRows.length}${t('showAllSuffix')}`
+            : `${t('showFirstPrefix')}${PROVIDER_ROW_LIMIT}${t('showFirstSuffix')}`
+          return h('div', { className: 'dop-table' },
+            h('div', { className: 'dop-tableHead' },
+              h('span', { className: 'dop-meta' }, scope),
+              h('span', { className: 'dop-spacer' }),
+              h('span', { className: 'dop-tag dop-tagMuted' }, t('sortInput'))),
+            h('div', { className: 'dop-columns' },
+              h('span', null, ''),
+              h('span', null, t('tableProvider')),
+              h('span', { style: { textAlign: 'right' } }, t('tableInput')),
+              h('span', { className: 'dop-colOut', style: { textAlign: 'right' } }, t('tableOutput')),
+              h('span', { className: 'dop-colUptime', style: { textAlign: 'right' } }, t('tableUptime'))),
+            shown.map(renderProviderRow),
+            providerRows.length > PROVIDER_ROW_LIMIT
+              ? h('button', {
+                type: 'button', className: 'dop-tableMore', disabled: page.busy,
+                onClick: () => { patch({ expanded: !page.expanded }) },
+              }, page.expanded ? t('collapse') : `${t('expandPrefix')}${hidden}${t('expandSuffix')}`, chevronIcon(page.expanded))
+              : null)
+        }
 
         /**
          * 渲染清单不可用时的占位块：加载 / 失败 / 别名 / 路由 / 空清单 / 通配
@@ -1134,11 +1268,7 @@ window.__ModuleLoader__.load({
         const renderCatalogState = () => {
           const isAll = ruleKeyOf(page.draft.model) === ALL_MODELS
           if (page.draft.model === '') return h('div', { className: 'dop-empty' }, t('pickModelFirst'))
-          if (isAll) {
-            return h('div', { className: 'dop-inset' },
-              h('span', { className: 'dop-insetTitle' }, t('allScopeTitle')),
-              h('p', { className: 'dop-hint' }, t('allScopeText')))
-          }
+          if (isAll) return h('p', { className: 'dop-hint' }, t('allScopeHint'))
           if (page.catalogPhase === 'loading') return h('p', { className: 'dop-meta', 'aria-busy': 'true' }, t('catalogLoading'))
           if (page.catalogPhase === 'error') {
             return h('div', { className: 'dop-inset' },
@@ -1154,26 +1284,8 @@ window.__ModuleLoader__.load({
           }
           if (page.catalogPhase !== 'ready') return null
           const reason = page.catalog?.emptyReason
-          if (reason === 'alias' || page.draft.model.startsWith('~')) {
-            return h('div', { className: 'dop-inset' },
-              h('span', { className: 'dop-insetTitle' }, t('aliasTitle')),
-              h('p', { className: 'dop-hint' }, t('aliasText')),
-              h('button', {
-                type: 'button', className: 'dop-compact',
-                style: { alignSelf: 'flex-start', marginTop: '4px' },
-                disabled: page.busy, onClick: openPicker,
-              }, t('pickConcrete')))
-          }
-          if (reason === 'router') {
-            return h('div', { className: 'dop-inset' },
-              h('span', { className: 'dop-insetTitle' }, t('routerTitle')),
-              h('p', { className: 'dop-hint' }, t('routerText')),
-              h('button', {
-                type: 'button', className: 'dop-compact',
-                style: { alignSelf: 'flex-start', marginTop: '4px' },
-                disabled: page.busy, onClick: openPicker,
-              }, t('pickConcrete')))
-          }
+          if (reason === 'alias' || page.draft.model.startsWith('~')) return h('p', { className: 'dop-hint' }, t('aliasHint'))
+          if (reason === 'router') return h('p', { className: 'dop-hint' }, t('routerHint'))
           return h('div', { className: 'dop-empty' }, t('noProviders'))
         }
 
@@ -1196,7 +1308,22 @@ window.__ModuleLoader__.load({
                 onClick: clearProviders,
               }, t('clear'))),
             renderSelectedTags(),
-            ready ? renderProviderTable() : renderCatalogState(),
+            providerTags.length === 0
+              ? null
+              : h('div', { className: 'dop-orderHints' },
+                h('p', { className: 'dop-hint' }, t('orderHint')),
+                h('p', { className: 'dop-hint' }, t('fallbackNote'))),
+            typeof page.catalog?.aliasTarget === 'string'
+              ? h('p', { className: 'dop-hint' }, `${t('aliasTargetPrefix')}${page.catalog.aliasTarget}`)
+              : null,
+            renderTierPicker(),
+            page.draft.serviceTier === 'flex' ? h('p', { className: 'dop-hint' }, t('flexHint')) : null,
+            page.draft.serviceTier === 'priority' ? h('p', { className: 'dop-hint' }, t('priorityHint')) : null,
+            ready
+              ? renderProviderTable()
+              : page.catalogPhase === 'ready' && allProviderRows.length > 0
+                ? h('p', { className: 'dop-hint' }, t('tierEmpty'))
+                : renderCatalogState(),
             unknownSlugs.length === 0 ? null : h('p', { className: 'dop-hint' }, `${t('notInCatalog')}${t('labelSeparator')}${unknownSlugs.join(t('listSeparator'))} · ${t('notInCatalogHint')}`),
             h('div', { className: 'dop-field' },
               h('div', { className: 'dop-inline' },
@@ -1220,24 +1347,6 @@ window.__ModuleLoader__.load({
                 ? h('p', { className: 'dop-hint' }, t('manualHint'))
                 : h('p', { className: 'dop-status', 'data-tone': 'error', role: 'alert' }, page.manualError)))
         }
-
-        /**
-         * 渲染“规则行为”区块：允许回退开关
-         * @returns {unknown} 区块节点
-         */
-        const renderBehaviorSection = () => h('div', { className: 'dop-section' },
-          h('h2', { className: 'dop-sectionTitle' }, t('sectionBehavior')),
-          h('div', { className: 'dop-card dop-behavior' },
-            h('div', { className: 'dop-rowMain' },
-              h('span', { className: 'dop-rowName' }, t('allowFallbacks')),
-              h('p', { className: 'dop-hint' }, t('allowFallbacksDesc'))),
-            h('button', {
-              type: 'button', className: 'dop-switch', role: 'switch',
-              'aria-checked': page.draft.allowFallbacks ? 'true' : 'false',
-              'aria-label': t('allowFallbacks'),
-              disabled: page.busy,
-              onClick: () => { patch({ draft: { ...page.draft, allowFallbacks: !page.draft.allowFallbacks }, notice: null }) },
-            }, h('span', { className: 'dop-switchTrack' }, h('span', { className: 'dop-switchThumb' })))))
 
         /**
          * 渲染编辑页底部：未保存状态、取消、保存
@@ -1288,7 +1397,7 @@ window.__ModuleLoader__.load({
         }
 
         /**
-         * 渲染编辑视图：模型、供应商、行为、动作与删除区
+         * 渲染编辑视图：模型、供应商、动作与删除区
          * @returns {unknown} 视图节点
          */
         const renderEditorPage = () => h('section', { className: 'dop' },
@@ -1301,7 +1410,6 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'dop-sectionTitle' }, t('sectionModel')),
             renderModelCard()),
           renderProviderSection(),
-          renderBehaviorSection(),
           renderEditorFooter(),
           renderDangerZone())
 

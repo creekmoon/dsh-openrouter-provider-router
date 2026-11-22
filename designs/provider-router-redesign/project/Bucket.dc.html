@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>限制提示</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:var(--canvas)}
+:root{
+  --canvas:#eceef1;--paper:#ffffff;--module:#f5f6f7;
+  --line1:rgba(0,0,0,.04);--line2:rgba(0,0,0,.10);--line3:rgba(0,0,0,.12);--line4:rgba(0,0,0,.16);
+  --ink1:#0f1115;--ink2:#61666b;--ink3:#81858c;--ink4:#adb2b8;
+  --business:#4174e6;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --code:'SF Mono',Consolas,'Liberation Mono',monospace;
+  --panel-shadow:0 0 0 0.5px var(--line4),0 3px 8px 0 rgba(0,0,0,.04),0 0 20px 0 rgba(0,0,0,.05);
+}
+</style>
+</helmet>
+<div style="width:612px;height:160px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;gap:8px">
+      <span style="font-size:16px;line-height:24px;font-weight:600">供应商</span>
+      <span style="font-size:12px;line-height:18px;color:var(--ink3)">已选 2 家 / 共 14 家</span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 7px;border:0.5px solid var(--line3);border-radius:4px;font-size:11px;line-height:16px;color:var(--ink2)">首选 streamlake/fp8 ×</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 7px;border:0.5px solid var(--line3);border-radius:4px;font-size:11px;line-height:16px;color:var(--ink2)">回退 particle-ai/us ×</span>
+    </div>
+
+    <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink3)">您选中了多家不同规格的供应商，为保证平滑切换，已为 DSH 做出如下兼容性调整：<br><span style="white-space:nowrap">最大输入限制为 <span style="font-family:var(--code);color:var(--ink2)">1,024,000</span>（streamlake/fp8 要求）</span><span> · </span><span style="white-space:nowrap">最大输出限制为 <span style="font-family:var(--code);color:var(--ink2)">131,072</span>（particle-ai/us 要求）</span></p>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {}
+  }
+}
+</script>
+</body>
+</html>

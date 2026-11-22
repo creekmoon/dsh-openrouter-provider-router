@@ -35,7 +35,7 @@
       "x": 0,
       "y": 920,
       "w": 612,
-      "h": 1271,
+      "h": 1340,
       "title": "指定供应商"
     },
     "Editor-alias.dc.html": {
@@ -49,7 +49,7 @@
       "x": 1384,
       "y": 920,
       "w": 390,
-      "h": 1196,
+      "h": 1440,
       "title": "窄宽"
     },
     "No-list.dc.html": {
@@ -63,15 +63,22 @@
       "x": 692,
       "y": 1500,
       "w": 612,
-      "h": 1545,
+      "h": 1660,
       "title": "展开全部"
     },
     "Tier-flex.dc.html": {
       "x": 1384,
-      "y": 2250,
+      "y": 2460,
       "w": 612,
       "h": 260,
       "title": "省钱档"
+    },
+    "Bucket.dc.html": {
+      "x": 1384,
+      "y": 2840,
+      "w": 612,
+      "h": 160,
+      "title": "限制提示"
     }
   },
   "order": [
@@ -83,6 +90,7 @@
     "Editor-alias.dc.html",
     "Narrow.dc.html",
     "Tier-flex.dc.html",
+    "Bucket.dc.html",
     "No-list.dc.html"
   ],
   "notes": {

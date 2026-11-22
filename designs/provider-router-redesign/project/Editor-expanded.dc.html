@@ -24,7 +24,7 @@ a:hover{color:var(--ink1)}
 input::placeholder{color:var(--ink4)}
 </style>
 </helmet>
-<div style="width:612px;height:1545px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
+<div style="width:612px;height:1660px;box-sizing:border-box;padding:24px;background:var(--paper);border-radius:28px;box-shadow:var(--panel-shadow);font-family:var(--sans);color:var(--ink1)">
   <div style="display:flex;flex-direction:column;max-width:720px">
     <a href="Main.dc.html" style="align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:18px;font-size:12.5px;line-height:18px;color:var(--ink3)">
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2L3 6l4 4"/></svg>
@@ -57,7 +57,8 @@ input::placeholder{color:var(--ink4)}
         <button type="button" style="height:28px;padding:0 10px;border:none;border-radius:8px;background:transparent;font-family:var(--sans);font-size:12px;line-height:18px;color:var(--ink3);cursor:pointer">清空</button>
       </div>
 
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;background:var(--module)">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 3px;border:0.5px solid var(--business);border-radius:4px;font-size:11px;line-height:16px;color:var(--ink2);cursor:grab">
           <svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true" fill="var(--ink3)"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg>
           <span style="box-sizing:border-box;display:inline-flex;align-items:center;padding:0 4px;height:16px;border-radius:3px;background:rgba(65,116,230,.10);font-size:10px;line-height:16px;color:var(--business)">首选</span>
@@ -70,11 +71,18 @@ input::placeholder{color:var(--ink4)}
           StepFun
           <button type="button" aria-label="移除 StepFun" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border:none;border-radius:4px;background:transparent;font-family:var(--sans);font-size:11px;line-height:1;color:var(--ink3);cursor:pointer">×</button>
         </span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:2px">
-        <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink2)">拖动标签可调整顺序：第 1 家是首选，其余是回退。</p>
+        </div>
         <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink3)">回退是 OpenRouter 的 fallback 机制：首选不可用时按顺序换下一家，全部不可用则请求失败。</p>
       </div>
+
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px">
+        <span style="font-size:12px;line-height:18px;color:var(--ink3)">服务层级</span>
+        <span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border:0.5px solid var(--business);border-radius:8px;font-size:11px;line-height:16px;color:var(--business)">标准 11</span>
+        <span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border:0.5px solid var(--line3);border-radius:8px;font-size:11px;line-height:16px;color:var(--ink2)">省钱 flex 2</span>
+        <span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border:0.5px solid var(--line3);border-radius:8px;font-size:11px;line-height:16px;color:var(--ink2)">更快 priority 1</span>
+      </div>
+
+      <p style="margin:0;font-size:12px;line-height:18px;color:var(--ink3)">您选中了多家不同规格的供应商，为保证平滑切换，已为 DSH 做出如下兼容性调整：<br><span style="white-space:nowrap">最大输入限制为 <span style="font-family:var(--code);color:var(--ink2)">1,000,000</span>（stepfun/fp8 要求）</span><span> · </span><span style="white-space:nowrap">最大输出限制为 <span style="font-family:var(--code);color:var(--ink2)">393,216</span>（stepfun/fp8 要求）</span></p>
 
       <div style="border:0.5px solid var(--line4);border-radius:20px;overflow:hidden">
         <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:0.5px solid var(--line2)">
@@ -280,7 +288,7 @@ input::placeholder{color:var(--ink4)}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":612,"height":1660}}'>
 class Component extends DCLogic {
   renderVals() {
     return {}

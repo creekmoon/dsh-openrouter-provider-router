@@ -20,7 +20,7 @@
 
 ## 核心架构事实（容易踩坑）
 
-- **Host 半只改目标请求**：`openrouter.ai` 的 `POST /api/v1/chat/completions`、body 是 JSON 字符串、命中规则时才合并 `provider.only` 与 `provider.allow_fallbacks`，其余一律原样放行（`index.js:190`）。改写链上任何异常都退回原请求、不抛错（`index.js:199`）。
+- **Host 半只改目标请求**：`openrouter.ai` 的 `POST /api/v1/chat/completions`、body 是 JSON 字符串、命中规则时才合并 `provider.order` 与 `provider.allow_fallbacks: false`；规则带 `maxCompletionTokens` 时再把过大的 `max_tokens` / `max_completion_tokens` 向下收敛。其余一律原样放行（`index.js` 的 `withProviderRouting`）。改写链上任何异常都退回原请求、不抛错（`rewriteFetchRequest`）。
 - **RPC 只有一条通道**：`POST /api/openrouter-provider`，方法 `state` / `models` / `providers` / `save` / `clear`，返回 `{ok:false}` 时浏览器半统一抛错（`index.js:694`、`client.js` 的 `callRpc`）。
 - **注册必须可清理**：`apply` 里用 `ctx.effect` 装 fetch 拦截与 RPC 路由，卸载时只在 `globalThis.fetch` 仍是自己那版的情况下还原（`index.js:738`、`index.js:757`）。
 - **设置页是三视图状态机**：清单 / 编辑 / 选模型只改 `page.view`，不新开路由；几何与配色全部走宿主令牌与官方尺寸，闸门是 `test/audit-client.mjs` 与 `test/check-layout.mjs`。

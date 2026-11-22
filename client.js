@@ -64,8 +64,13 @@ window.__ModuleLoader__.load({
       flexHint: 'flex 更便宜，但忙时会被降优先级，延迟可能变长；这个模型没有 flex 端点时请求会失败。',
       priorityHint: 'priority 优先处理，按更高的价格计费。',
       tierEmpty: '这个层级没有可用端点，换回标准档试试。',
-      orderHint: '拖动标签可调整顺序：第 1 家是首选，其余是回退。',
       fallbackNote: '回退是 OpenRouter 的 fallback 机制：首选不可用时按顺序换下一家，全部不可用则请求失败。',
+      compatIntro: '您选中了多家不同规格的供应商，为保证平滑切换，已为 DSH 做出如下兼容性调整：',
+      compatInputPrefix: '最大输入限制为 ',
+      compatOutputPrefix: '最大输出限制为 ',
+      compatSourcePrefix: '（',
+      compatSourceSuffix: ' 要求）',
+      compatSeparator: ' · ',
       changeModel: '更换',
       pickModel: '选择模型',
       pickModelFirst: '先选择模型，再挑供应商。',
@@ -182,8 +187,13 @@ window.__ModuleLoader__.load({
       flexHint: 'flex is cheaper but gets lower priority when busy, so latency can grow; the request fails if this model has no flex endpoint.',
       priorityHint: 'priority is processed first and billed at a higher rate.',
       tierEmpty: 'No endpoints at this tier; switch back to standard.',
-      orderHint: 'Drag tags to reorder: the first is the primary, the rest are fallbacks.',
       fallbackNote: 'Fallback is OpenRouter’s own mechanism: when the primary is unavailable it tries the next provider in order; if all fail the request fails.',
+      compatIntro: 'You selected providers with different limits. To keep failover smooth, DSH applies these compatibility limits:',
+      compatInputPrefix: 'max input limit ',
+      compatOutputPrefix: 'max output limit ',
+      compatSourcePrefix: ' (required by ',
+      compatSourceSuffix: ')',
+      compatSeparator: ' · ',
       changeModel: 'Change',
       pickModel: 'Pick a model',
       pickModelFirst: 'Pick a model first, then its providers.',
@@ -348,7 +358,8 @@ window.__ModuleLoader__.load({
 .dop-dot[data-tone='warn'] { background: var(--dsw-alias-state-warn-label); }
 .dop-dot[data-tone='bad'] { background: var(--dsw-alias-state-error-primary); }
 
-.dop-orderHints { display: flex; flex-direction: column; gap: 2px; }
+.dop-compat { display: flex; flex-direction: column; gap: 2px; }
+.dop-compatValue { font-family: var(--ds-font-family-code, monospace); color: var(--dsw-alias-label-secondary); }
 .dop-tierRow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dop-tierChip { height: 24px; padding: 0 8px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm); background: transparent; font: inherit; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .dop-tierChip:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover); }
@@ -525,6 +536,38 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 取已选供应商某个数值字段的最小值，并记住这个上限来自哪一家
+     * @param {Array<Record<string, unknown>>} rows 已选供应商行
+     * @param {'contextLength' | 'maxCompletionTokens'} field 要比较的字段
+     * @returns {{ value: number, source: string } | undefined} 最小值及其来源
+     */
+    function providerFloorOf(rows, field) {
+      let floor
+      for (const row of rows) {
+        const value = row?.[field]
+        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue
+        if (floor === undefined || value < floor.value) floor = { value, source: String(row.tag ?? '') }
+      }
+      return floor
+    }
+
+    /**
+     * 比较已选供应商的同一字段，只在确实存在差异时返回最低值
+     * @param {Array<Record<string, unknown>>} rows 已选供应商行
+     * @param {'contextLength' | 'maxCompletionTokens'} field 要比较的字段
+     * @returns {{ value: number, source: string } | undefined} 存在差异时的最低值
+     */
+    function providerLimitRangeOf(rows, field) {
+      const floor = providerFloorOf(rows, field)
+      if (floor === undefined) return undefined
+      const ceiling = rows.reduce((highest, row) => {
+        const value = row?.[field]
+        return typeof value === 'number' && Number.isFinite(value) && value > highest ? value : highest
+      }, floor.value)
+      return floor.value < ceiling ? floor : undefined
+    }
+
+    /**
      * 按关键字过滤模型目录，匹配 id 或名称
      * @param {unknown} models models RPC 返回的模型数组
      * @param {string} query 搜索词
@@ -671,8 +714,22 @@ window.__ModuleLoader__.load({
       return function OpenRouterProviderSection() {
         const mounted = useRef(true)
         const [page, setPage] = useState(initialPage())
+        const providerTags = page.draft.providers
 
         const allProviderRows = useMemo(() => sortProvidersByPrice(page.catalog), [page.catalog])
+        /* 上限按全部已选行计算，跨服务层级也仍然生效 */
+        const selectedProviderRows = useMemo(
+          () => providerTags.map(slug => allProviderRows.find(row => row.tag === slug)).filter(row => row !== undefined),
+          [providerTags, allProviderRows],
+        )
+        const compatibility = useMemo(() => {
+          if (selectedProviderRows.length < 2) return null
+          const input = providerLimitRangeOf(selectedProviderRows, 'contextLength')
+          const output = providerLimitRangeOf(selectedProviderRows, 'maxCompletionTokens')
+          return input === undefined && output === undefined ? null : { input, output }
+        }, [selectedProviderRows])
+        /* 输出下限与“是否要提示”解耦：只有一家时也保存，避免请求超过该端点能力 */
+        const outputFloor = useMemo(() => providerFloorOf(selectedProviderRows, 'maxCompletionTokens'), [selectedProviderRows])
         const providerRows = useMemo(
           () => allProviderRows.filter(row => (row.serviceTier ?? '') === (page.draft.serviceTier ?? '')),
           [allProviderRows, page.draft.serviceTier],
@@ -686,7 +743,6 @@ window.__ModuleLoader__.load({
         const pickerRows = useMemo(() => filterModels(page.models, page.modelFilter), [page.models, page.modelFilter])
 
         const defaultModel = defaultModelOf(page.snapshot)
-        const providerTags = page.draft.providers
         const knownSlugs = allProviderRows.map(row => row.tag)
         const unknownSlugs = providerTags.filter(slug => !knownSlugs.includes(slug))
 
@@ -945,6 +1001,8 @@ window.__ModuleLoader__.load({
               model: scope === 'all' ? '' : model,
               order: providers,
               serviceTier: page.draft.serviceTier,
+              /* 已选供应商的最大输出下限，Host 用它收敛请求里的 max_tokens */
+              maxCompletionTokens: outputFloor?.value ?? null,
               /* 别名规则带上解析结果，Host 发请求时用它替换 model */
               target: model.startsWith('~') ? (page.catalog?.aliasTarget ?? '') : '',
             })
@@ -1191,6 +1249,38 @@ window.__ModuleLoader__.load({
         }
 
         /**
+         * 渲染已选供应商的灰底容器：标签行与回退说明同属已选区域
+         * @returns {unknown} 已选区域或 null
+         */
+        const renderSelectedArea = () => (providerTags.length === 0
+          ? null
+          : h('div', { className: 'dop-inset' },
+            renderSelectedTags(),
+            h('p', { className: 'dop-hint' }, t('fallbackNote'))))
+
+        /**
+         * 渲染兼容性提示：只在多家已选供应商的输入或输出上限确实不一致时出现
+         * @returns {unknown} 提示或 null
+         */
+        const renderCompatibility = () => {
+          if (compatibility === null) return null
+          const parts = []
+          const limitNode = (key, prefix, limit) => h('span', {
+            key,
+            style: { whiteSpace: 'nowrap' },
+          }, prefix, h('span', { className: 'dop-compatValue' }, tokenText(limit.value)),
+          `${t('compatSourcePrefix')}${limit.source}${t('compatSourceSuffix')}`)
+          if (compatibility.input !== undefined) parts.push(limitNode('input', t('compatInputPrefix'), compatibility.input))
+          if (compatibility.output !== undefined) {
+            if (parts.length > 0) parts.push(t('compatSeparator'))
+            parts.push(limitNode('output', t('compatOutputPrefix'), compatibility.output))
+          }
+          return h('div', { className: 'dop-compat', role: 'status', 'aria-live': 'polite' },
+            h('p', { className: 'dop-hint' }, t('compatIntro')),
+            h('p', { className: 'dop-hint' }, parts))
+        }
+
+        /**
          * 渲染供应商表格的一行，勾选即加入草稿
          * @param {Record<string, unknown>} row 供应商行，来自 providers RPC
          * @returns {unknown} 表格行节点
@@ -1307,18 +1397,14 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'dop-compact', disabled: page.busy || providerTags.length === 0,
                 onClick: clearProviders,
               }, t('clear'))),
-            renderSelectedTags(),
-            providerTags.length === 0
-              ? null
-              : h('div', { className: 'dop-orderHints' },
-                h('p', { className: 'dop-hint' }, t('orderHint')),
-                h('p', { className: 'dop-hint' }, t('fallbackNote'))),
+            renderSelectedArea(),
             typeof page.catalog?.aliasTarget === 'string'
               ? h('p', { className: 'dop-hint' }, `${t('aliasTargetPrefix')}${page.catalog.aliasTarget}`)
               : null,
             renderTierPicker(),
             page.draft.serviceTier === 'flex' ? h('p', { className: 'dop-hint' }, t('flexHint')) : null,
             page.draft.serviceTier === 'priority' ? h('p', { className: 'dop-hint' }, t('priorityHint')) : null,
+            renderCompatibility(),
             ready
               ? renderProviderTable()
               : page.catalogPhase === 'ready' && allProviderRows.length > 0

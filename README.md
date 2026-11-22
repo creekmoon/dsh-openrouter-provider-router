@@ -4,7 +4,7 @@
 
 给 DeepSeek Harness 用的插件：在设置里把某个 OpenRouter 模型固定到你指定的几家上游供应商。
 
-OpenRouter 默认会在同一模型的多个供应商之间自己挑、自己回退。同一个模型，不同供应商的价格、精度、上下文和可用性差别很大 —— 这个插件把「谁来回这个请求、按什么顺序」写死，落成请求体里的 `provider.order` 与 `provider.allow_fallbacks: false`。
+OpenRouter 默认会在同一模型的多个供应商之间自己挑、自己回退。同一个模型，不同供应商的价格、精度、上下文和可用性差别很大 —— 这个插件把「谁来回这个请求、按什么顺序」写死，落成请求体里的 `provider.order` 与 `provider.allow_fallbacks: false`。勾选多家且规格不一致时，插件还会按共同上限收敛请求的输出长度，避免请求被某家端点过滤掉。
 
 **安装方式**：已发布到 npm，在 **插件 → 添加插件** 里填包名 `@creekmoon/dsh-openrouter-provider-router` 即可。
 
@@ -12,6 +12,7 @@ OpenRouter 默认会在同一模型的多个供应商之间自己挑、自己回
 
 - **按模型指定供应商**：一条规则对应一个模型（或「所有 OpenRouter 模型」），清单页一眼看到每条规则交给了谁、是否允许回退。
 - **像选商品一样挑供应商**：表格按输入价升序，同一行给出输入/输出单价（$/1M）、精度、上下文、可用性（点色 + 百分比），勾选即加入。
+- **按共同上限兼容**：勾选多家时，输入与输出上限取已选里最小的一家；编辑页只在规格确实不一致时标出「最大输入限制为 X（某家要求）」与「最大输出限制为 Y（某家要求）」，Host 会把超出的 `max_tokens` / `max_completion_tokens` 向下收敛到输出上限。
 - **没有候选清单也能用**：`~` 别名、`openrouter/auto` 这类路由模型、以及通配规则没有固定供应商清单，直接在表格下方填 slug 即可。
 
 ## 它不做什么
@@ -50,6 +51,8 @@ Gitee 镜像：`https://gitee.com/creekmoon/dsh-openrouter-provider-router.git`�
 
 编辑页先确认模型，再在供应商表格里勾选。勾选顺序就是尝试顺序：第 1 家是首选，其余是回退，标签可以直接拖动调整。表格按输入价升序，超过 8 家时先折叠，点底部的「展开其余 N 家」看全部。表格上方可以选**服务层级**：标准 / 省钱 flex / 更快 priority——选 flex 或 priority 后，保存的规则会随请求带上 `service_tier`；flex 更便宜但忙时会被降优先级。
 
+勾选多家且规格不一致时，层级下方会出现一行兼容提示：最大输入取已选里最小的上下文，最大输出取已选里最小的输出，并标出要求这个上限的供应商。例如「最大输入限制为 1,000,000（stepfun/fp8 要求）· 最大输出限制为 393,216（stepfun/fp8 要求）」。只选一家或各家规格一致时不显示，避免占地方。输入上限同时是可用上下文的提示；真正写进请求的是输出上限，Host 只向下收敛、不会把调用方原本更小的值调大。
+
 ![指定供应商](docs/screenshots/provider-router-editor.png)
 
 换模型时第一项是「所有 OpenRouter 模型」（通配，覆盖全部模型），也可以搜索名称/id，或直接粘贴 OpenRouter 模型页地址。选别名模型时，编辑页会按 OpenRouter 的 `alias_target` 显示它指向的具体模型的供应商清单（别名自己没有 endpoints）。
@@ -72,7 +75,7 @@ Gitee 镜像：`https://gitee.com/creekmoon/dsh-openrouter-provider-router.git`�
 {
   "version": 2,
   "rules": {
-    "deepseek/deepseek-v4.1-flash-1017": { "order": ["stepfun/fp8", "wafer/us"] },
+    "deepseek/deepseek-v4.1-flash-1017": { "order": ["stepfun/fp8", "wafer/us"], "maxCompletionTokens": 393216 },
     "*": { "order": ["deepseek", "novita/fp8"] }
   }
 }
@@ -81,6 +84,7 @@ Gitee 镜像：`https://gitee.com/creekmoon/dsh-openrouter-provider-router.git`�
 - 键是模型 id，`*` 表示所有 OpenRouter 模型；单独指定的模型优先于 `*`。
 - `order` 是供应商顺序，**顺序即优先级**：第 1 家是首选，后面依次回退。
 - 可选 `serviceTier`：`flex` 或 `priority`；不写就是标准档。
+- 可选 `maxCompletionTokens`：保存时按已选供应商的最小输出上限写入；Host 发请求时只在调用方自带的 `max_tokens` / `max_completion_tokens` 更大时下调到该值。旧规则没有这个字段时照常工作，重新保存一次即可补上。
 - 别名规则会额外存一条 `target`（OpenRouter 目录里的 `alias_target`）：发请求时用它替换 `model`，所以实际发给 OpenRouter 的是具体模型，不是 `~alias`。别名指向会变，钉住时等于快照当前解析结果；要跟最新，重新保存一次即可刷新。
 - 插件发请求时只带 `provider.order`，并把 `provider.allow_fallbacks` 固定为 `false` —— 名单外永不接管，名单内全部不可用时请求直接失败。
 - 旧版文件（`version: 1`、用 `only`）仍可读：读进来会把 `only` 当成顺序，保存后自动升级成 `version: 2`。
@@ -97,7 +101,7 @@ Gitee 镜像：`https://gitee.com/creekmoon/dsh-openrouter-provider-router.git`�
 
 ## 怎么实现的
 
-Host 半 `index.js` 在进程内包了一层 `globalThis.fetch`：只有命中规则的 OpenRouter 请求才会被补上 `provider.order` 与 `provider.allow_fallbacks: false`，其余原样放行。浏览器半 `client.js` 注册一个 `settings.section`，两半通过 DSH 的认证通道 `POST /api/openrouter-provider` 读写状态。
+Host 半 `index.js` 在进程内包了一层 `globalThis.fetch`：只有命中规则的 OpenRouter 请求才会被补上 `provider.order` 与 `provider.allow_fallbacks: false`，并在规则带 `maxCompletionTokens` 时把过大的输出上限收敛到该值，其余原样放行。浏览器半 `client.js` 注册一个 `settings.section`，两半通过 DSH 的认证通道 `POST /api/openrouter-provider` 读写状态。
 
 供应商清单来自 `GET /api/v1/models/<id>/endpoints`（缓存 60 秒），模型目录来自 `GET /api/v1/models`（缓存 10 分钟）；接口不可用时抓模型页 HTML 兜底。界面尺寸与配色沿用 DSH 官方设置页的令牌与规格。
 
@@ -113,10 +117,10 @@ node test/verify-catalog.mjs   # 可选：联网核对真实接口与页面解�
 | `test/verify-host.mjs` | fetch 注入、区域域名、非 OpenRouter 主机、非 JSON body、RPC 读写与落盘、卸载还原 |
 | `test/audit-client.mjs` | 中英双语键全解析、字典外无中文文案、元数据双语齐全、模块 id 与包名一致、官方尺寸闸门 |
 | `test/check-layout.mjs` | 564px 内容列下表格列宽与窄宽断点的可用像素 |
-| `test/render-smoke.mjs` | 17 个状态下三视图不抛错，结构与文案断言 |
+| `test/render-smoke.mjs` | 18 个状态下三视图不抛错，结构与文案断言 |
 | `test/check-docs.mjs` | 中英双份 README 互链、截图路径、标签词与 `package.json` 关键词一致、AGENTS.md 的规则路由真实可达 |
 
-设计稿在 `designs/provider-router-redesign/`（画布，7 块画板：清单、空态、选模型、编辑、别名、窄宽、无清单状态）。
+设计稿在 `designs/provider-router-redesign/`（画布，10 块画板：清单、空态、选模型、编辑、展开、别名、窄宽、省钱档、限制提示、无清单状态）。
 
 ## 发版
 

@@ -60,6 +60,11 @@ alwaysApply: false
   何时可偏离：需要「优先某家、挂了随便换」的软钉住时，那不是本插件的语义，应该不建规则让 OpenRouter 自动路由。
   参考实现：`index.js:176`（`withProviderRouting`）、`index.js:161`（`matchRule`）
 
+[推荐] 多家供应商规格不一致时，按最小输出上限收敛请求的 `max_tokens` / `max_completion_tokens`，输入上限只用于界面提示。
+  背后规律：DSH 按模型目录的 `top_provider.max_completion_tokens` 取输出长度，别名或聚合后的标称值可能高于某个已选端点；OpenRouter 会过滤掉不满足该长度的端点，表现为 `404 No endpoints found`。规则存下已选供应商的最小输出上限，Host 只在调用方自带值更大时下调，不主动补字段。
+  何时可偏离：需要固定某个输出长度做容量测试时，先删掉规则或手工清掉 `maxCompletionTokens`，不要让插件替请求兜底。
+  参考实现：`index.js` 的 `withProviderRouting`、`client.js` 的 `renderCompatibility`
+
 [推荐] 不引入构建步骤、不引入运行时依赖。
   背后规律：DSH 直接加载仓库里的 `index.js` / `client.js`，加了构建就得让每个使用者先跑一次，插件的主要成本会从"安装"变成"编译"。
   参考实现：`package.json` 无 `devDependencies`、无 `build` 脚本

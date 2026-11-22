@@ -1,9 +1,10 @@
 /**
  * OpenRouter 供应商指定（Host 半）
  * 拦截发往 openrouter.ai 的 chat/completions 请求，按模型补上 provider.order 并固定
- * allow_fallbacks=false：名单内按顺序尝试，名单外永不接管。策略存于
- * $DSH_HOME/openrouter-provider.json，浏览器经 /api/openrouter-provider 读写，
- * 供应商候选来自 OpenRouter 的 endpoints 接口。
+ * allow_fallbacks=false：名单内按顺序尝试，名单外永不接管。规则同时记录已选供应商的
+ * 最小输出上限，请求的 max_tokens / max_completion_tokens 超过它时向下收敛，避免
+ * OpenRouter 因输出长度不满足而过滤掉候选端点。策略存于 $DSH_HOME/openrouter-provider.json，
+ * 浏览器经 /api/openrouter-provider 读写，供应商候选来自 OpenRouter 的 endpoints 接口。
  */
 import { readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
@@ -74,10 +75,20 @@ function isPlainObject(value) {
 }
 
 /**
- * 把磁盘或浏览器传来的规则归一成 { order, serviceTier? }，顺序即尝试优先级
+ * 取规则里的 token 上限：只接受正整数，非法值视为没有
+ * @param {unknown} value 磁盘或浏览器传来的上限
+ * @returns {number | undefined} 向下取整后的正整数
+ */
+function tokenLimitOf(value) {
+  const number = typeof value === 'number' ? value : Number.NaN
+  return Number.isFinite(number) && number > 0 ? Math.floor(number) : undefined
+}
+
+/**
+ * 把磁盘或浏览器传来的规则归一成 { order, serviceTier?, maxCompletionTokens? }，顺序即尝试优先级
  * 兼容旧版 only 字段（当作顺序读入），丢弃旧版 allowFallbacks；非法 slug 过滤、去重并保持顺序
  * @param {unknown} value 单条规则
- * @returns {{ order: string[], serviceTier?: 'flex' | 'priority' } | undefined} 归一后的规则
+ * @returns {{ order: string[], serviceTier?: 'flex' | 'priority', maxCompletionTokens?: number } | undefined} 归一后的规则
  */
 function normalizeRule(value) {
   if (!isPlainObject(value)) return undefined
@@ -87,6 +98,8 @@ function normalizeRule(value) {
   const rule = { order }
   if (value.serviceTier === 'flex' || value.serviceTier === 'priority') rule.serviceTier = value.serviceTier
   if (typeof value.target === 'string' && modelIdOf(value.target) !== undefined) rule.target = value.target
+  const maxCompletionTokens = tokenLimitOf(value.maxCompletionTokens)
+  if (maxCompletionTokens !== undefined) rule.maxCompletionTokens = maxCompletionTokens
   return rule
 }
 
@@ -172,8 +185,9 @@ function matchRule(rules, model) {
 
 /**
  * 计算要发给 OpenRouter 的请求体：保留调用方已有 provider 字段，只覆盖本插件负责的那几项
+ * 已选供应商的最大输出不一致时，把请求的输出上限收敛到最小家，避免端点被长度过滤掉
  * @param {Record<string, unknown>} body 原始请求体
- * @param {{ order: string[], serviceTier?: 'flex' | 'priority' }} rule 生效规则
+ * @param {{ order: string[], serviceTier?: 'flex' | 'priority', maxCompletionTokens?: number }} rule 生效规则
  * @returns {Record<string, unknown>} 新的请求体
  */
 function withProviderRouting(body, rule) {
@@ -183,6 +197,14 @@ function withProviderRouting(body, rule) {
   const next = { ...body, provider }
   /* 规则选了服务层级就把整条请求切过去；没选时保持调用方原样 */
   if (rule.serviceTier === 'flex' || rule.serviceTier === 'priority') next.service_tier = rule.serviceTier
+  /* 输出上限只在调用方已经带了数值时下调，不主动补字段；输入上限仅用于界面提示 */
+  if (rule.maxCompletionTokens !== undefined) {
+    for (const key of ['max_tokens', 'max_completion_tokens']) {
+      if (typeof next[key] === 'number' && Number.isFinite(next[key]) && next[key] > rule.maxCompletionTokens) {
+        next[key] = rule.maxCompletionTokens
+      }
+    }
+  }
   return next
 }
 
@@ -715,11 +737,25 @@ function registerRpcRoute(ctx, host) {
     }
   }
 
+  /**
+   * 保存一条规则：顺序、服务层级、别名目标与输出上限一起落盘
+   * 浏览器拿不到供应商清单时不会带上限，此时沿用同一顺序的旧上限，避免无谓丢失
+   * @param {{ scope?: unknown, model?: unknown, order?: unknown, serviceTier?: unknown, target?: unknown, maxCompletionTokens?: unknown }} payload 浏览器 payload
+   * @returns {Promise<{ ok: true, value: unknown }>} 保存后的宿主状态
+   */
   async function saveRule(payload) {
     const key = ruleKeyOf(payload)
     const rule = { order: providerSlugsOf(payload?.order) }
     if (payload?.serviceTier === 'flex' || payload?.serviceTier === 'priority') rule.serviceTier = payload.serviceTier
     if (modelIdOf(payload?.target) !== undefined) rule.target = payload.target
+    const previous = host.getRules()[key]
+    const maxCompletionTokens = tokenLimitOf(payload?.maxCompletionTokens)
+    /* 上游清单不可用时保留旧上限；顺序变了则旧上限不再可信，直接丢掉 */
+    const sameOrder = Array.isArray(previous?.order)
+      && previous.order.length === rule.order.length
+      && previous.order.every((slug, index) => slug === rule.order[index])
+    if (maxCompletionTokens !== undefined) rule.maxCompletionTokens = maxCompletionTokens
+    else if (sameOrder && tokenLimitOf(previous?.maxCompletionTokens) !== undefined) rule.maxCompletionTokens = previous.maxCompletionTokens
     const next = { ...host.getRules(), [key]: rule }
     await host.setRules(next)
     return { ok: true, value: describeState(next, host.readSelection()) }

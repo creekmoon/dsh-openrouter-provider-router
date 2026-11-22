@@ -58,9 +58,9 @@ console.log('· 文案键数：' + Object.keys(dictionaries[0].dicts.zh).length)
 const component = registered[0].component
 
 const PROVIDERS = [
-  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', contextLength: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, degraded: false },
-  { tag: 'stepfun/fp8', providerName: 'StepFun', quantization: 'fp8', contextLength: 1000000, promptPerMillion: 0.105, completionPerMillion: 0.42, uptimeLast30m: 99.8, degraded: false },
-  { tag: 'fireworks/spot', providerName: 'Fireworks', quantization: '', contextLength: 1048576, promptPerMillion: 0.21, completionPerMillion: 0.84, uptimeLast30m: null, degraded: true },
+  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', contextLength: 1048576, maxCompletionTokens: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, degraded: false },
+  { tag: 'stepfun/fp8', providerName: 'StepFun', quantization: 'fp8', contextLength: 1000000, maxCompletionTokens: 393216, promptPerMillion: 0.105, completionPerMillion: 0.42, uptimeLast30m: 99.8, degraded: false },
+  { tag: 'fireworks/spot', providerName: 'Fireworks', quantization: '', contextLength: 1048576, maxCompletionTokens: 393216, promptPerMillion: 0.21, completionPerMillion: 0.84, uptimeLast30m: null, degraded: true },
 ]
 const RULES = {
   '*': { order: ['deepseek'] },
@@ -244,6 +244,15 @@ try {
   const removeButton = flatten(tags[0]).find(node => node.props?.className === 'dop-tagButton')
   check('标签可单独移除', removeButton !== undefined && String(removeButton.props['aria-label']).includes('stepfun/fp8'))
 
+  const compatibility = nodes.find(node => node.props?.className === 'dop-compat')
+  const compatibilityText = textOf(compatibility ?? null)
+  check('已选两家规格不同时给出兼容性提示', compatibilityText.includes('您选中了多家不同规格的供应商'), compatibilityText)
+  check('输入上限取最小家并标出来源', compatibilityText.includes('最大输入限制为 1,000,000（stepfun/fp8 要求）'), compatibilityText)
+  check('输出上限取最小家并标出来源', compatibilityText.includes('最大输出限制为 393,216（stepfun/fp8 要求）'), compatibilityText)
+
+  const single = flatten(render(pageWith({ view: 'editor', draft: { providers: ['stepfun/fp8'] } })))
+  check('只选一家时不显示兼容性提示', single.every(node => node.props?.className !== 'dop-compat'))
+
   const save = nodes.find(node => node.type === 'button' && node.props?.className === 'dop-primary')
   check('保存按钮在编辑页底部且可点', save !== undefined && save.props.disabled === false)
   const danger = nodes.find(node => node.props?.className === 'dop-danger')
@@ -340,6 +349,9 @@ try {
 
   const unknownText = visibleText(render(pageWith({ view: 'editor', draft: { providers: ['my/custom'] } })))
   check('英文清单外提示用半角冒号', unknownText.includes('not in this model’s list: my/custom'), unknownText.slice(0, 160))
+
+  const compatText = visibleText(render(pageWith({ view: 'editor' })))
+  check('英文兼容提示用半角括号并标出来源', compatText.includes('required by stepfun/fp8'), compatText.slice(0, 240))
 
   hookScript.lang = 'zh'
   const zhUnknown = visibleText(render(pageWith({ view: 'editor', draft: { providers: ['my/custom'] } })))

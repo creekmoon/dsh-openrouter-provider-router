@@ -4,7 +4,7 @@
 
 A DeepSeek Harness plugin: pin a given OpenRouter model to the upstream providers you choose, from a dedicated Settings page.
 
-OpenRouter picks among a model's providers on its own, fallbacks included. For the same model those providers differ widely in price, quantization, context and uptime — this plugin pins both the choice and the order, sending `provider.order` with `provider.allow_fallbacks: false` in the request body.
+OpenRouter picks among a model's providers on its own, fallbacks included. For the same model those providers differ widely in price, quantization, context and uptime — this plugin pins both the choice and the order, sending `provider.order` with `provider.allow_fallbacks: false` in the request body. When the selected providers differ in limits, it also clamps the request's output length to their common ceiling so no endpoint is filtered out.
 
 **Install**: published on npm — open **Plugins → Add plugin** and enter the package name `@creekmoon/dsh-openrouter-provider-router`.
 
@@ -12,6 +12,7 @@ OpenRouter picks among a model's providers on its own, fallbacks included. For t
 
 - **One rule per model**: a rule covers one model (or "all OpenRouter models"); the list page shows who handles each rule and whether fallbacks are allowed.
 - **Pick providers like products**: the table sorts by input price and puts input/output price ($/1M), quantization, context and uptime (dot plus percentage) on the same row; tick a row to add it.
+- **Share a common ceiling**: with several providers ticked, the input and output limits come from the smallest selected endpoint; the editor only shows a note when those limits actually differ — "max input limit X (required by A)" and "max output limit Y (required by B)" — and the Host clamps any larger `max_tokens` / `max_completion_tokens` down to the output ceiling.
 - **Works without a candidate list**: `~` aliases, router models such as `openrouter/auto`, and the wildcard rule have no fixed provider list, so you type slugs below the table instead.
 
 ## What it does not do
@@ -50,6 +51,8 @@ Open **Settings → Provider router** to see the pins already saved; click **New
 
 The editor confirms the model first, then you tick providers in the table. The tick order is the try order: the first is the primary, the rest are fallbacks, and tags can be dragged to reorder. The table sorts by input price and folds after 8 rows — use **Show N more** at the bottom to see the rest. Above the table you pick a **service tier**: standard / cheaper (flex) / faster (priority); saving with flex or priority makes the rule send `service_tier` with the request. flex is cheaper but loses processing priority when busy.
 
+When the selected providers differ in limits, a compatibility note appears below the tier row: max input is the smallest selected context, max output is the smallest selected output, and the provider that requires each ceiling is named. For example, "max input limit 1,000,000 (required by stepfun/fp8) · max output limit 393,216 (required by stepfun/fp8)". With one provider, or identical limits, the note stays hidden. The input figure is also the effective context warning; only the output ceiling is written into the request, and the Host only clamps downward — it never raises a smaller value from the caller.
+
 ![Pin providers](docs/screenshots/provider-router-editor.png)
 
 When changing the model, the first row is "All OpenRouter models" (a wildcard covering every model); you can also search by name or id, or paste an OpenRouter model page URL. For an alias model the editor shows the provider list of the concrete model its `alias_target` names, because the alias itself has no endpoints.
@@ -72,7 +75,7 @@ The title and description shown in the plugin list come from `locale/zh.json` an
 {
   "version": 2,
   "rules": {
-    "deepseek/deepseek-v4.1-flash-1017": { "order": ["stepfun/fp8", "wafer/us"] },
+    "deepseek/deepseek-v4.1-flash-1017": { "order": ["stepfun/fp8", "wafer/us"], "maxCompletionTokens": 393216 },
     "*": { "order": ["deepseek", "novita/fp8"] }
   }
 }
@@ -81,6 +84,7 @@ The title and description shown in the plugin list come from `locale/zh.json` an
 - Keys are model ids; `*` means every OpenRouter model, and a model-specific pin wins over `*`.
 - `order` is the provider list, and **its order is the priority**: the first entry is the primary, the rest are fallbacks.
 - Optional `serviceTier`: `flex` or `priority`; omit it for the standard tier.
+- Optional `maxCompletionTokens`: saved from the smallest output ceiling among the ticked providers; when sending a request the Host lowers the caller's `max_tokens` / `max_completion_tokens` to it only if they are larger. Older rules without the field keep working; saving once adds it.
 - An alias rule also stores `target` (the catalog's `alias_target`): the request replaces `model` with it, so OpenRouter receives the concrete model instead of `~alias`. An alias moves over time, so pinning snapshots the current resolution; save again to refresh it.
 - The request carries only `provider.order`, with `provider.allow_fallbacks` fixed to `false` — providers outside the list never take over, and if every listed provider is unavailable the request fails.
 - Files from the previous version (`version: 1`, using `only`) still load: `only` is read as the order, and saving rewrites the file as `version: 2`.
@@ -97,7 +101,7 @@ Installed but no "Provider router" in Settings? Close Settings and open it again
 
 ## How it works
 
-The Host half `index.js` wraps `globalThis.fetch` in-process: only matching OpenRouter requests get `provider.order` and `provider.allow_fallbacks: false` merged in; everything else passes through. The browser half `client.js` registers one `settings.section`, and the two halves read and write state through DSH's authenticated channel `POST /api/openrouter-provider`.
+The Host half `index.js` wraps `globalThis.fetch` in-process: only matching OpenRouter requests get `provider.order` and `provider.allow_fallbacks: false` merged in; when the rule carries `maxCompletionTokens`, an oversized output limit is clamped down to it. Everything else passes through. The browser half `client.js` registers one `settings.section`, and the two halves read and write state through DSH's authenticated channel `POST /api/openrouter-provider`.
 
 The provider list comes from `GET /api/v1/models/<id>/endpoints` (cached for 60 seconds) and the model catalog from `GET /api/v1/models` (cached for 10 minutes); when an endpoint is unavailable the plugin scrapes the model page HTML as a fallback. Sizes and colors follow the official DSH settings page tokens and specs.
 
@@ -113,10 +117,10 @@ node test/verify-catalog.mjs   # optional: hit the live API and page parsing
 | `test/verify-host.mjs` | fetch injection, regional hosts, non-OpenRouter hosts, non-JSON bodies, RPC read/write and persistence, unload restore |
 | `test/audit-client.mjs` | every locale key resolves both ways, no Chinese copy outside the dictionaries, complete bilingual metadata, module id equals package name, official size gates |
 | `test/check-layout.mjs` | usable pixel widths across the 564px content column and the narrow breakpoint |
-| `test/render-smoke.mjs` | the three views render without throwing in 17 scenarios, plus structure and copy assertions |
+| `test/render-smoke.mjs` | the three views render without throwing in 18 scenarios, plus structure and copy assertions |
 | `test/check-docs.mjs` | the two READMEs link to each other, screenshot paths exist, tags match the `package.json` keywords, and every rule file AGENTS.md routes to exists |
 
-Designs live in `designs/provider-router-redesign/` (canvas, 7 artboards: list, empty, picker, editor, alias, narrow, no catalog).
+Designs live in `designs/provider-router-redesign/` (canvas, 10 artboards: list, empty, picker, editor, expanded, alias, narrow, flex tier, limits, no catalog).
 
 ## Releasing
 

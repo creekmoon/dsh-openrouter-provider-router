@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "OpenRouter provider router",
-    "description": "Pin OpenRouter requests to the providers you choose. Open Settings → Provider router, pick a model, tick the providers in order, and save; every matching request then sends provider.order with allow_fallbacks disabled, so OpenRouter stops switching providers on its own. Applies only to requests this Harness sends to openrouter.ai; clearing the pin restores automatic routing."
+    "description": "Pin OpenRouter requests to the providers you choose. Open Settings → Provider router, pick a model, tick the providers in order, and save; every matching request then sends provider.order with allow_fallbacks disabled, so OpenRouter stops switching providers on its own. When the selected providers differ in limits, the request's output length is clamped to their common ceiling. Applies only to requests this Harness sends to openrouter.ai; clearing the pin restores automatic routing."
   }
 }

@@ -169,19 +169,32 @@ check('rpc state reports default model', stateReply?.result?.value?.defaultSelec
 check('rpc state reports the stored rule', stateReply?.result?.value?.rules?.[model]?.order?.[0] === 'stepfun/fp8', JSON.stringify(stateReply?.result?.value?.rules))
 
 // 7. RPC: save then rewrite follows the new rule
-const saveReply = await rpc('save', { scope: 'model', model: 'deepseek/deepseek-r1', order: ['deepinfra/fp8', 'novita/fp8'], serviceTier: 'flex' })
+const saveReply = await rpc('save', { scope: 'model', model: 'deepseek/deepseek-r1', order: ['deepinfra/fp8', 'novita/fp8'], serviceTier: 'flex', maxCompletionTokens: 131072 })
 check('rpc save ok', saveReply?.result?.ok === true, JSON.stringify(saveReply).slice(0, 300))
 const disk = JSON.parse(readFileSync(join(home, 'openrouter-provider.json'), 'utf8'))
 check('save writes the v2 envelope', disk?.version === 2, JSON.stringify(disk).slice(0, 120))
 check('save persisted the ordered list', JSON.stringify(disk?.rules?.['deepseek/deepseek-r1']?.order) === '["deepinfra/fp8","novita/fp8"]', JSON.stringify(disk))
 check('save persisted the service tier', disk?.rules?.['deepseek/deepseek-r1']?.serviceTier === 'flex', JSON.stringify(disk))
+check('save persisted the output ceiling', disk?.rules?.['deepseek/deepseek-r1']?.maxCompletionTokens === 131072, JSON.stringify(disk))
 check('save drops allowFallbacks', disk?.rules?.['deepseek/deepseek-r1']?.allowFallbacks === undefined)
 calls.length = 0
 await globalThis.fetch('https://openrouter.ai/api/v1/chat/completions', {
-  method: 'POST', body: JSON.stringify({ model: 'deepseek/deepseek-r1' }),
+  method: 'POST', body: JSON.stringify({ model: 'deepseek/deepseek-r1', max_tokens: 943718, max_completion_tokens: 500000 }),
 })
 check('new rule applies immediately', JSON.stringify(bodyOf(calls[0])?.provider) === '{"order":["deepinfra/fp8","novita/fp8"],"allow_fallbacks":false}', JSON.stringify(bodyOf(calls[0])?.provider))
 check('service tier rides along on the request', bodyOf(calls[0])?.service_tier === 'flex', JSON.stringify(bodyOf(calls[0])))
+check('request max_tokens is clamped to the output ceiling', bodyOf(calls[0])?.max_tokens === 131072, String(bodyOf(calls[0])?.max_tokens))
+check('request max_completion_tokens is clamped too', bodyOf(calls[0])?.max_completion_tokens === 131072, String(bodyOf(calls[0])?.max_completion_tokens))
+calls.length = 0
+await globalThis.fetch('https://openrouter.ai/api/v1/chat/completions', {
+  method: 'POST', body: JSON.stringify({ model: 'deepseek/deepseek-r1', max_tokens: 64000 }),
+})
+check('a lower max_tokens is left alone', bodyOf(calls[0])?.max_tokens === 64000, String(bodyOf(calls[0])?.max_tokens))
+
+const resaveReply = await rpc('save', { scope: 'model', model: 'deepseek/deepseek-r1', order: ['deepinfra/fp8', 'novita/fp8'], serviceTier: 'flex' })
+check('resave without a ceiling keeps the previous one', resaveReply?.result?.value?.rules?.['deepseek/deepseek-r1']?.maxCompletionTokens === 131072, JSON.stringify(resaveReply?.result?.value?.rules))
+const changedReply = await rpc('save', { scope: 'model', model: 'deepseek/deepseek-r1', order: ['novita/fp8'], serviceTier: 'flex' })
+check('changing the order drops the stale ceiling', changedReply?.result?.value?.rules?.['deepseek/deepseek-r1']?.maxCompletionTokens === undefined, JSON.stringify(changedReply?.result?.value?.rules))
 
 // 8. RPC: invalid input rejected
 const badReply = await rpc('save', { scope: 'model', model: 'not a model', order: ['x'] })

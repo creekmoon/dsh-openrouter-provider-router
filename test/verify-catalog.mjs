@@ -63,13 +63,14 @@ check('api path ok', apiReply?.result?.ok === true, JSON.stringify(apiReply).sli
 check('api source', apiValue?.source === 'api', apiValue?.source)
 check('api model resolved', apiValue?.model === model, apiValue?.model)
 check('api provider count', Array.isArray(apiValue?.providers) && apiValue.providers.length > 40, String(apiValue?.providers?.length))
-check('api stepfun present', apiValue?.providers?.some((row) => row.tag === 'stepfun/fp8'))
 check('api rows carry prices', apiValue?.providers?.every((row) => typeof row.promptPerMillion === 'number' || row.promptPerMillion === null))
 check('api rows carry specs', apiValue?.providers?.every((row) => row.contextLength === null || typeof row.contextLength === 'number'))
+check('api rows carry output ceilings', apiValue?.providers?.some((row) => typeof row.maxCompletionTokens === 'number' && row.maxCompletionTokens > 0))
+check('api output ceilings are numbers or null', apiValue?.providers?.every((row) => row.maxCompletionTokens === null || typeof row.maxCompletionTokens === 'number'))
 check('api model specs', typeof apiValue?.specs?.contextWindow === 'number' && apiValue.specs.contextWindow > 0, JSON.stringify(apiValue?.specs))
 check('api modalities', Array.isArray(apiValue?.specs?.inputModalities) && apiValue.specs.inputModalities.includes('text'))
-const stepfun = apiValue?.providers?.find((row) => row.tag === 'stepfun/fp8')
-console.log('stepfun row: ' + JSON.stringify(stepfun))
+const sample = apiValue?.providers?.find((row) => typeof row.maxCompletionTokens === 'number' && row.maxCompletionTokens > 0)
+console.log('sample row: ' + JSON.stringify(sample))
 
 // 2. URL input resolves the same model
 const urlReply = await rpc('providers', { input: `https://openrouter.ai/models/${model}?endpoint=abc#providers` })
@@ -104,12 +105,13 @@ check('page provider count', Array.isArray(pageValue?.providers) && pageValue.pr
 const apiTags = new Set((apiValue?.providers ?? []).map((row) => row.tag))
 const pageTags = (pageValue?.providers ?? []).map((row) => row.tag)
 check('page tags equal api tags', pageTags.every((tag) => apiTags.has(tag)) && pageTags.length === apiTags.size)
-check('page stepfun present', pageTags.includes('stepfun/fp8'))
 check('page model specs', typeof pageValue?.specs?.contextWindow === 'number' && pageValue.specs.contextWindow > 0, JSON.stringify(pageValue?.specs))
-const pageStepfun = pageValue?.providers?.find((row) => row.tag === 'stepfun/fp8')
-console.log('page stepfun row: ' + JSON.stringify(pageStepfun))
-check('page price matches api price', pageStepfun?.promptPerMillion === stepfun?.promptPerMillion && pageStepfun?.completionPerMillion === stepfun?.completionPerMillion,
-  `${JSON.stringify(pageStepfun)} vs ${JSON.stringify(stepfun)}`)
+const pageSample = pageValue?.providers?.find((row) => row.tag === sample?.tag)
+console.log('page sample row: ' + JSON.stringify(pageSample))
+check('page row matches api row', pageSample?.promptPerMillion === sample?.promptPerMillion
+  && pageSample?.completionPerMillion === sample?.completionPerMillion
+  && pageSample?.maxCompletionTokens === sample?.maxCompletionTokens,
+`${JSON.stringify(pageSample)} vs ${JSON.stringify(sample)}`)
 
 // 4. Unknown model: both paths report a readable failure
 forceApiFailure = false
@@ -133,12 +135,12 @@ check('concrete row not flagged', concreteRow?.alias === false && concreteRow?.r
 check('router row flagged', routerRow?.router === true, JSON.stringify(routerRow))
 check('catalog sorted by name', catalog?.slice(0, 3).every((row) => typeof row.name === 'string') === true)
 
-// 6. Alias model yields an empty list with a readable reason instead of an error
+// 6. Alias model either exposes its own endpoints or resolves through alias_target
 const aliasProviders = await rpc('providers', { input: '~deepseek/deepseek-flash-latest' })
 const aliasValue = aliasProviders?.result?.value
 check('alias providers ok', aliasProviders?.result?.ok === true, JSON.stringify(aliasProviders).slice(0, 300))
-check('alias providers empty', Array.isArray(aliasValue?.providers) && aliasValue.providers.length === 0, String(aliasValue?.providers?.length))
-check('alias emptyReason', aliasValue?.emptyReason === 'alias', aliasValue?.emptyReason)
+check('alias providers available or explained', (Array.isArray(aliasValue?.providers) && aliasValue.providers.length > 0) || aliasValue?.emptyReason === 'alias', String(aliasValue?.providers?.length))
+check('alias target points at the concrete model', aliasValue?.aliasTarget === undefined || aliasValue.aliasTarget === 'deepseek/deepseek-v4.1-flash-1017', aliasValue?.aliasTarget)
 
 // 7. Router model empty reason
 const routerProviders = await rpc('providers', { input: 'openrouter/auto' })

@@ -51,6 +51,8 @@ Open **Settings → Provider router** to see the pins already saved; click **New
 
 The editor confirms the model first, then you tick providers in the table. The tick order is the try order: the first is the primary, the rest are fallbacks, and tags can be dragged to reorder. The table sorts by input price and folds after 8 rows — use **Show N more** at the bottom to see the rest. Above the table you pick a **service tier**: standard / cheaper (flex) / faster (priority); saving with flex or priority makes the rule send `service_tier` with the request. flex is cheaper but loses processing priority when busy.
 
+**Cancel / Save** float in the bottom-right of the content area, so there is no need to scroll to the end of a long provider list; unsaved changes are called out in the same action group.
+
 When the selected providers differ in limits, a compatibility note appears below the tier row: max input is the smallest selected context, max output is the smallest selected output, and the provider that requires each ceiling is named. For example, "max input limit 1,000,000 (required by stepfun/fp8) · max output limit 393,216 (required by stepfun/fp8)". With one provider, or identical limits, the note stays hidden. The input figure is also the effective context warning; only the output ceiling is written into the request, and the Host only clamps downward — it never raises a smaller value from the caller.
 
 ![Pin providers](docs/screenshots/provider-router-editor.png)

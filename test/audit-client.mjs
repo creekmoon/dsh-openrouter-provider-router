@@ -83,7 +83,7 @@ const designChecks = [
   ['主按钮 36 高（官方 .primaryButton）', /\.dop-primary \{[^}]*height: 36px/.test(css)],
   ['卡片 0.5px 发丝线 + r20（官方 .rowCard）', /\.dop-card \{[^}]*border: 0\.5px solid var\(--dsw-alias-border-l4\)[^}]*border-radius: var\(--dsw-radius-xl\)/.test(css)],
   ['内嵌块 r16（官方 .editor）', /\.dop-inset \{[^}]*border-radius: var\(--dsw-radius-lg\)[^}]*background: var\(--dsw-alias-bg-module-platform\)/.test(css)],
-  ['无吸底操作条', !css.includes('position: sticky')],
+  ['编辑页操作条常驻右下角', /\.dop-footer \{[^}]*position: sticky[^}]*bottom: 12px/.test(css) && /\.dop-footer \{[^}]*align-self: flex-end/.test(css)],
 ]
 for (const [name, ok] of designChecks) console.log((ok ? 'PASS ' : 'FAIL ') + name)
 if (designChecks.some(([, ok]) => !ok)) process.exitCode = 1

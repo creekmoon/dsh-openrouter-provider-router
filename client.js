@@ -369,7 +369,7 @@ window.__ModuleLoader__.load({
 .dop-tableMore:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover); }
 .dop-tableMore[disabled] { opacity: 0.4; cursor: default; }
 
-.dop-footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.dop-footer { position: sticky; bottom: 12px; align-self: flex-end; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; box-sizing: border-box; width: fit-content; max-width: 100%; margin-top: 20px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-2); }
 .dop-footerStatus { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 .dop-dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .dop-spacer { flex: 1; }
@@ -745,6 +745,8 @@ window.__ModuleLoader__.load({
         const defaultModel = defaultModelOf(page.snapshot)
         const knownSlugs = allProviderRows.map(row => row.tag)
         const unknownSlugs = providerTags.filter(slug => !knownSlugs.includes(slug))
+        const draftDirty = hasUnsavedChanges(page.snapshot, ruleKeyOf(page.draft.model), page.draft)
+        const canSaveDraft = !page.busy && page.phase === 'ready' && providerTags.length > 0 && page.draft.model !== ''
 
         /**
          * 合并一次页面状态补丁
@@ -1439,20 +1441,17 @@ window.__ModuleLoader__.load({
          * @returns {unknown} 动作行节点
          */
         const renderEditorFooter = () => {
-          const canSave = !page.busy && page.phase === 'ready' && providerTags.length > 0 && page.draft.model !== ''
-          const dirty = hasUnsavedChanges(page.snapshot, ruleKeyOf(page.draft.model), page.draft)
           const status = providerTags.length === 0
             ? t('atLeastOne')
-            : dirty ? t('unsaved') : ''
+            : draftDirty ? t('unsaved') : ''
           return h('div', { className: 'dop-footer' },
             status === ''
               ? null
               : h('span', { className: 'dop-footerStatus' },
-                dirty && providerTags.length > 0 ? h('span', { className: 'dop-dirty' }, h('span', { className: 'dop-dot', 'data-tone': 'warn' }), status) : status),
-            h('span', { className: 'dop-spacer' }),
+                draftDirty && providerTags.length > 0 ? h('span', { className: 'dop-dirty' }, h('span', { className: 'dop-dot', 'data-tone': 'warn' }), status) : status),
             h('button', { type: 'button', className: 'dop-secondary', disabled: page.busy, onClick: showList }, t('cancel')),
             h('button', {
-              type: 'button', className: 'dop-primary', disabled: !canSave, onClick: () => { void saveDraft() },
+              type: 'button', className: 'dop-primary', disabled: !canSaveDraft, onClick: () => { void saveDraft() },
             }, page.busy ? t('saving') : t('save')))
         }
 

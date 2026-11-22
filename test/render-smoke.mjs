@@ -260,7 +260,8 @@ try {
 
   const manual = nodes.find(node => node.type === 'input' && String(node.props?.['aria-label']).includes('供应商 slug'))
   check('手填入口存在', manual !== undefined)
-  check('页面上没有吸底条', nodes.every(node => node.props?.className !== 'dop-actionbar'))
+  const footer = nodes.find(node => node.props?.className === 'dop-footer')
+  check('编辑页操作条常驻右下角', footer !== undefined && textOf(footer).includes('取消') && textOf(footer).includes('保存'), textOf(footer ?? null))
 } catch (error) {
   check('编辑页结构核对', false, error.message)
 }

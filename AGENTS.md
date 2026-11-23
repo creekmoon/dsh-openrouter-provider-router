@@ -15,7 +15,7 @@
 
 - **浏览器模块 `id` 必须等于 `package.json` 的 `name`**。对不上时插件在设置里静默消失、无任何报错；改包名要三处同改：`package.json` 的 `name`、`client.js` 的 `id`、`cordis.patch.yml` 的行 `name`。
 - **界面文案不得硬编码**，拼接用到的标点也必须来自字典键（`listSeparator` / `labelSeparator`）；代码区（注释除外）出现中文会被 `test/audit-client.mjs` 直接拦下。
-- **README 中英两份必须同步**。`test/check-docs.mjs` 只验结构（互链、截图路径、标签词），正文措辞是否同步它查不出来，这条靠人守。
+- **README 只面向使用者**，不写配置参考、排障、源码安装、开发/测试命令、实现解析、发版或仓库标签；中英两份必须同步。`test/check-docs.mjs` 校验互链、截图路径与维护者内容禁入，正文措辞是否同步它查不出来，这条靠人守。
 - **仓库内不得出现任何 npm token**，发布只走 OIDC 可信发布；临时 token 只在本地一次性使用并立即撤销。
 
 ## 核心架构事实（容易踩坑）

@@ -11,7 +11,7 @@ By default, OpenRouter selects and falls back among the providers serving the sa
 ## What it does
 
 - **Pins providers per model**: each rule covers one model or all OpenRouter models. The list page shows each rule's primary provider and fallback order at a glance.
-- **Compares providers in one table**: candidates are sorted by input price, with input/output price ($/1M), quantization, context length and 30-minute uptime on each row; tick a row to add it.
+- **Compares providers in one table**: candidates are sorted by output price (input price breaks a tie), with input/output price ($/1M), quantization, context length and 30-minute throughput on each row; tick a row to add it.
 - **Reconciles different provider limits**: when multiple providers are selected, the editor shows their common context and output ceilings and automatically lowers oversized output lengths in requests, reducing compatibility issues when switching providers.
 - **Supports models without a candidate list**: `~` aliases, router models such as `openrouter/auto`, and the wildcard rule have no fixed candidate list, so provider slugs can be entered directly.
 
@@ -35,7 +35,7 @@ Open **Settings → Provider router** to view saved pins. Click **New pin** at t
 
 ![Pin list](docs/screenshots/provider-router-list.png)
 
-In the editor, confirm the model and tick providers in call order: the first is the primary and the rest are fallbacks in sequence. Drag the tags to reorder them. The candidate table is sorted by input price and shows up to 8 providers by default; click **Show N more** at the bottom to reveal the full list.
+In the editor, confirm the model and tick providers in call order: the first is the primary and the rest are fallbacks in sequence. Drag the tags to reorder them. The candidate table is sorted by output price (input price breaks a tie) and shows up to 8 providers by default; click **Show N more** at the bottom to reveal the full list.
 
 Above the table, choose a **service tier**: Standard / Cheaper (flex) / Faster (priority). flex costs less but may receive lower processing priority during busy periods; priority is processed first and billed at a higher rate.
 

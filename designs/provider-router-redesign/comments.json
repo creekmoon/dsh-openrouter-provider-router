@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "c_7b46e8e46e",
+      "anchor": "#dc-root > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > h2:nth-of-type(1) > dcfx1816ksj:nth-of-type(1) > dct:nth-of-type(20) > dce3c6fd8af2d8d97764000:nth-of-type(1)",
+      "label": "窄宽 › text \"模型\"",
+      "detail": "Narrow.dc.html: #19:1/2/2/0 text \"模型\"",
+      "location": {
+        "file": "project/Narrow.dc.html",
+        "board": "Narrow.dc.html"
+      },
+      "status": "resolved",
+      "createdAt": "2026-11-24T09:47:20.613Z",
+      "updatedAt": "2026-11-26T15:06:08.843Z",
+      "messages": [
+        {
+          "id": "m_bdbce209fe",
+          "author": {
+            "kind": "user",
+            "name": "JY"
+          },
+          "text": "这一行也干掉",
+          "at": "2026-11-24T09:47:20.613Z"
+        },
+        {
+          "id": "m_0c7b1c093e",
+          "author": {
+            "kind": "agent",
+            "name": "agent"
+          },
+          "text": "已删掉「模型」这一行标题，模型卡片直接跟在页面标题下。四个编辑态画板（指定供应商 / 展开全部 / 别名模型 / 窄宽）同步处理，页面高度也收紧了；「缺失与通配」是边界态示意板，保留标签方便对照阅读。",
+          "at": "2026-11-24T09:48:26.248Z"
+        }
+      ],
+      "agent": {
+        "status": "replied",
+        "sentAt": "2026-11-24T09:47:20.613Z",
+        "deliveredAt": "2026-11-24T09:47:20.620Z",
+        "via": "wait",
+        "repliedAt": "2026-11-24T09:48:26.248Z"
+      },
+      "resolvedAt": "2026-11-26T15:06:08.843Z"
+    },
+    {
+      "id": "c_a1b5f8300c",
+      "anchor": "#dc-root > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(4) > label:nth-of-type(1) > span:nth-of-type(1) > dct:nth-of-type(80) > dce697c3606169743215014:nth-of-type(1)",
+      "label": "指定供应商 › text \"可用性低\"",
+      "detail": "Editor.dc.html: #79:1/0/3/4/2/1/0/0 text \"可用性低\"",
+      "location": {
+        "file": "project/Editor.dc.html",
+        "board": "Editor.dc.html"
+      },
+      "status": "resolved",
+      "createdAt": "2026-11-26T15:04:13.934Z",
+      "updatedAt": "2026-11-26T15:04:19.038Z",
+      "messages": [
+        {
+          "id": "m_4d0e3bc6a6",
+          "author": {
+            "kind": "user",
+            "name": "JY"
+          },
+          "text": "可用性低 的同时, 要顺便补 数字写出来 例如 98.9%",
+          "at": "2026-11-26T15:04:13.934Z"
+        }
+      ],
+      "resolvedAt": "2026-11-26T15:04:19.038Z"
+    }
+  ]
+}

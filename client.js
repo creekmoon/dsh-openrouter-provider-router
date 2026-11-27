@@ -22,6 +22,8 @@ window.__ModuleLoader__.load({
     const MODEL_LIST_LIMIT = 80
     /** 供应商表格收起时最多显示多少行 */
     const PROVIDER_ROW_LIMIT = 8
+    /** 可用性低于这个百分比才补一个提示标签，正常的不占版面 */
+    const LOW_UPTIME_LIMIT = 98
     /** 供应商 slug 形态，与 Host 的 PROVIDER_SLUG 保持一致 */
     const PROVIDER_SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?:\/[A-Za-z0-9._-]{1,64}){0,2}$/
 
@@ -34,7 +36,7 @@ window.__ModuleLoader__.load({
       addRule: '新建指定',
       emptyBody: '还没有任何指定。没有指定时，OpenRouter 会自己挑，可能挑到更贵或更慢的那家。',
       step1: '选一个模型，或者选「所有 OpenRouter 模型」',
-      step2: '勾选要用的供应商，价格、上下文和可用性就在同一行',
+      step2: '勾选要用的供应商，价格、上下文和吞吐量就在同一行',
       step3: '保存后立即生效，不需要重启',
       configLabel: '规则文件',
 
@@ -47,16 +49,16 @@ window.__ModuleLoader__.load({
       tagFallback: '回退',
       tagAlias: 'Latest 别名',
       tagRouter: '路由',
-      tagDegraded: '状态异常',
+      tagLowUptime: '可用性低',
       edit: '编辑',
       remove: '删除',
       reorder: '调整顺序',
 
       backToList: '供应商路由器',
       editorTitle: '指定供应商',
-      editorIntro: '勾选要用的供应商，按顺序尝试：第 1 家是首选，后面依次回退；清单按输入价从低到高排。',
-      sectionModel: '模型',
       sectionProviders: '供应商',
+      providerTipLabel: '供应商排序与回退说明',
+      providerTipBody: '勾选后按顺序尝试：第 1 家是首选，首选不可用时依次回退，全部不可用则请求失败。清单按输出价从低到高排，同价再比输入价。',
       sectionTier: '服务层级',
       tierDefault: '标准',
       tierFlex: '省钱 flex',
@@ -64,7 +66,6 @@ window.__ModuleLoader__.load({
       flexHint: 'flex 更便宜，但忙时会被降优先级，延迟可能变长；这个模型没有 flex 端点时请求会失败。',
       priorityHint: 'priority 优先处理，按更高的价格计费。',
       tierEmpty: '这个层级没有可用端点，换回标准档试试。',
-      fallbackNote: '回退是 OpenRouter 的 fallback 机制：首选不可用时按顺序换下一家，全部不可用则请求失败。',
       compatIntro: '您选中了多家不同规格的供应商，为保证平滑切换，已为 DSH 做出如下兼容性调整：',
       compatInputPrefix: '最大输入限制为 ',
       compatOutputPrefix: '最大输出限制为 ',
@@ -85,11 +86,12 @@ window.__ModuleLoader__.load({
       expandPrefix: '展开其余 ',
       expandSuffix: ' 家',
       collapse: '收起',
-      sortInput: '按输入价升序',
+      sortInput: '输出价升序 · 同价按输入价',
       tableProvider: '供应商',
       tableInput: '输入 $',
       tableOutput: '输出 $',
-      tableUptime: '可用性',
+      tableThroughput: '吞吐量',
+      throughputUnit: 'tok/s',
       manualPlaceholder: '也可以直接填供应商 slug，例如 stepfun/fp8',
       add: '添加',
       manualHint: '可一次填多个，用逗号或空格分隔；清单外的 slug 也能保存，但请求可能被 OpenRouter 拒绝。',
@@ -157,7 +159,7 @@ window.__ModuleLoader__.load({
       addRule: 'New pin',
       emptyBody: 'No pins yet. Without one, OpenRouter chooses the provider itself and may pick a pricier or slower one.',
       step1: 'Pick a model, or pick “All OpenRouter models”',
-      step2: 'Tick the providers you want; price, context and uptime sit on one row',
+      step2: 'Tick the providers you want; price, context and throughput sit on one row',
       step3: 'Save; it applies immediately, no restart',
       configLabel: 'Rules file',
 
@@ -170,16 +172,16 @@ window.__ModuleLoader__.load({
       tagFallback: 'fallback',
       tagAlias: 'latest alias',
       tagRouter: 'router',
-      tagDegraded: 'degraded',
+      tagLowUptime: 'low uptime',
       edit: 'Edit',
       remove: 'Delete',
       reorder: 'Reorder',
 
       backToList: 'Provider router',
       editorTitle: 'Pin providers',
-      editorIntro: 'Tick the providers to use; they are tried in order — the first is the primary, the rest are fallbacks. The list is sorted by input price.',
-      sectionModel: 'Model',
       sectionProviders: 'Providers',
+      providerTipLabel: 'How providers are ordered and retried',
+      providerTipBody: 'They are tried in order — the first is the primary, the rest are fallbacks; if all fail, the request fails. The list is sorted by output price, then by input price on a tie.',
       sectionTier: 'Service tier',
       tierDefault: 'Standard',
       tierFlex: 'Cheaper (flex)',
@@ -187,7 +189,6 @@ window.__ModuleLoader__.load({
       flexHint: 'flex is cheaper but gets lower priority when busy, so latency can grow; the request fails if this model has no flex endpoint.',
       priorityHint: 'priority is processed first and billed at a higher rate.',
       tierEmpty: 'No endpoints at this tier; switch back to standard.',
-      fallbackNote: 'Fallback is OpenRouter’s own mechanism: when the primary is unavailable it tries the next provider in order; if all fail the request fails.',
       compatIntro: 'You selected providers with different limits. To keep failover smooth, DSH applies these compatibility limits:',
       compatInputPrefix: 'max input limit ',
       compatOutputPrefix: 'max output limit ',
@@ -208,11 +209,12 @@ window.__ModuleLoader__.load({
       expandPrefix: 'Show ',
       expandSuffix: ' more',
       collapse: 'Collapse',
-      sortInput: 'input price ascending',
+      sortInput: 'output price ascending · tie by input price',
       tableProvider: 'Provider',
       tableInput: 'in $',
       tableOutput: 'out $',
-      tableUptime: 'uptime',
+      tableThroughput: 'throughput',
+      throughputUnit: 'tok/s',
       manualPlaceholder: 'Or type a provider slug, for example stepfun/fp8',
       add: 'Add',
       manualHint: 'Type several at once, separated by commas or spaces; a slug outside the list still saves, but OpenRouter may reject the request.',
@@ -323,13 +325,21 @@ window.__ModuleLoader__.load({
 
 .dop-crumb { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0; border: none; background: none; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 12.5px; line-height: 18px; cursor: pointer; }
 .dop-crumb:hover { color: var(--dsw-alias-label-primary); }
-.dop-pageTitle { margin: 20px 0 0; font-size: 20px; line-height: 28px; font-weight: 500; }
+.dop-pageTitle { margin: 16px 0 0; font-size: 20px; line-height: 28px; font-weight: 500; }
 .dop-pageIntro { margin: 8px 0 0; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-secondary); }
 
-.dop-section { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+.dop-section { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .dop-sectionHead { display: flex; align-items: baseline; gap: 10px; }
 .dop-sectionTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
 .dop-count { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+
+/* 说明气泡：压在标题旁，悬停或聚焦时浮出，不占版面 */
+.dop-tip { position: relative; display: inline-flex; align-self: center; }
+.dop-tipButton { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; padding: 0; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 50%; background: transparent; font: inherit; font-size: 10px; font-style: normal; line-height: 1; color: var(--dsw-alias-label-tertiary); cursor: help; transition: background-color 120ms ease, color 120ms ease; }
+.dop-tipButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dop-tipBubble { position: absolute; bottom: calc(100% + 7px); left: -8px; z-index: 4; box-sizing: border-box; width: 240px; padding: 8px 10px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-label-primary); font-size: 12px; line-height: 18px; font-weight: 400; color: var(--dsw-alias-label-primary-foreground); opacity: 0; visibility: hidden; transform: translateY(2px); transition: opacity 120ms ease, transform 120ms ease, visibility 120ms; }
+.dop-tipBubble::after { content: ''; position: absolute; top: 100%; left: 12px; width: 0; height: 0; border: 4px solid transparent; border-top-color: var(--dsw-alias-label-primary); }
+.dop-tip:hover .dop-tipBubble, .dop-tip:focus-within .dop-tipBubble { opacity: 1; visibility: visible; transform: translateY(0); }
 
 .dop-field { display: flex; flex-direction: column; gap: 6px; }
 .dop-label { font-size: 12px; line-height: 18px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
@@ -346,13 +356,13 @@ window.__ModuleLoader__.load({
 
 .dop-table { border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-xl); overflow: hidden; }
 .dop-tableHead { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
-.dop-columns { display: grid; grid-template-columns: 20px minmax(0, 1fr) 56px 56px 64px; gap: 8px; align-items: center; padding: 6px 14px; background: var(--dsw-alias-bg-module-platform); font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
-.dop-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 56px 56px 64px; gap: 8px; align-items: center; min-height: 44px; box-sizing: border-box; padding: 6px 14px; border-top: 0.5px solid var(--dsw-alias-border-l2); cursor: pointer; transition: background-color 120ms ease; }
+.dop-columns { display: grid; grid-template-columns: 20px minmax(0, 1fr) 56px 56px 72px; gap: 8px; align-items: center; padding: 6px 14px; background: var(--dsw-alias-bg-module-platform); font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.dop-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 56px 56px 72px; gap: 8px; align-items: center; min-height: 44px; box-sizing: border-box; padding: 6px 14px; border-top: 0.5px solid var(--dsw-alias-border-l2); cursor: pointer; transition: background-color 120ms ease; }
 .dop-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dop-row[data-selected='true'] { background: var(--dsw-alias-bg-multi-select); }
 .dop-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-state-business-primary); cursor: pointer; }
 .dop-num { text-align: right; font-family: var(--ds-font-family-code, monospace); font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
-.dop-uptime { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; font-family: var(--ds-font-family-code, monospace); font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.dop-speed { text-align: right; font-family: var(--ds-font-family-code, monospace); font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .dop-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .dop-dot[data-tone='ok'] { background: var(--dsw-alias-state-success-primary); }
 .dop-dot[data-tone='warn'] { background: var(--dsw-alias-state-warn-label); }
@@ -369,7 +379,7 @@ window.__ModuleLoader__.load({
 .dop-tableMore:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover); }
 .dop-tableMore[disabled] { opacity: 0.4; cursor: default; }
 
-.dop-footer { position: sticky; bottom: 12px; align-self: flex-end; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; box-sizing: border-box; width: fit-content; max-width: 100%; margin-top: 20px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-2); }
+.dop-footer { position: sticky; bottom: 12px; align-self: flex-end; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; box-sizing: border-box; width: fit-content; max-width: 100%; margin-top: 16px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-2); }
 .dop-footerStatus { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 .dop-dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .dop-spacer { flex: 1; }
@@ -381,7 +391,7 @@ window.__ModuleLoader__.load({
 .dop-secondary:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover-solid); }
 .dop-secondary:active:not([disabled]) { transform: scale(0.98); }
 .dop-secondary[disabled] { opacity: 0.4; cursor: default; }
-.dop-danger { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.dop-danger { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
 .dop-dangerButton { height: 36px; padding: 0 14px; border: none; border-radius: var(--dsw-radius-md); background: transparent; font: inherit; font-size: 14px; line-height: 22px; color: var(--dsw-alias-state-error-primary); cursor: pointer; }
 .dop-dangerButton:hover:not([disabled]) { background: var(--dsw-alias-interactive-bg-hover-danger); }
 .dop-dangerButton[disabled] { opacity: 0.4; cursor: default; }
@@ -398,7 +408,7 @@ window.__ModuleLoader__.load({
 .dop-config { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 12px; }
 
 @container (max-width: 520px) {
-  .dop-colOut, .dop-colUptime { display: none; }
+  .dop-colOut, .dop-colSpeed { display: none; }
   .dop-columns, .dop-row { grid-template-columns: 20px minmax(0, 1fr) 52px; }
   .dop-footer { align-items: stretch; }
   .dop-footer .dop-primary, .dop-footer .dop-secondary { flex: 1; }
@@ -517,22 +527,37 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 把供应商清单按输入价升序排列，未报价的排到最后
+     * 读取一个有限数值，null 与非数字一律归为缺省
+     * @param {unknown} value 待判断值
+     * @returns {number | null} 有限数值，缺省时为 null
+     */
+    function finiteOf(value) {
+      return typeof value === 'number' && Number.isFinite(value) ? value : null
+    }
+
+    /**
+     * 比较两个可缺省的价格：升序，缺省值排到最后
+     * @param {number | null} left 左侧价格
+     * @param {number | null} right 右侧价格
+     * @returns {number} 排序权重
+     */
+    function comparePrice(left, right) {
+      if (left !== null && right !== null) return left === right ? 0 : left - right
+      if (left !== right) return left !== null ? -1 : 1
+      return 0
+    }
+
+    /**
+     * 把供应商清单按输出价升序排列，同价再比输入价，未报价的排到最后
      * @param {unknown} catalog providers RPC 返回的清单，含 providers
      * @returns {Array<Record<string, unknown>>} 排序后的供应商行
      */
     function sortProvidersByPrice(catalog) {
       const rows = Array.isArray(catalog?.providers) ? catalog.providers : []
-      /* 排序步骤：输入价升序；未知价置底；同价按 tag 字典序 */
-      return [...rows].sort((left, right) => {
-        const leftPrice = Number(left?.promptPerMillion)
-        const rightPrice = Number(right?.promptPerMillion)
-        const leftKnown = Number.isFinite(leftPrice)
-        const rightKnown = Number.isFinite(rightPrice)
-        if (leftKnown && rightKnown && leftPrice !== rightPrice) return leftPrice - rightPrice
-        if (leftKnown !== rightKnown) return leftKnown ? -1 : 1
-        return String(left?.tag ?? '').localeCompare(String(right?.tag ?? ''))
-      })
+      /* 排序步骤：输出价升序 → 同价比输入价 → 仍相同按 tag 字典序；缺省价置底 */
+      return [...rows].sort((left, right) => comparePrice(finiteOf(left?.completionPerMillion), finiteOf(right?.completionPerMillion))
+        || comparePrice(finiteOf(left?.promptPerMillion), finiteOf(right?.promptPerMillion))
+        || String(left?.tag ?? '').localeCompare(String(right?.tag ?? '')))
     }
 
     /**
@@ -632,14 +657,27 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 按可用性百分比给出小圆点的色调
-     * @param {unknown} value 近 30 分钟可用性百分比
-     * @returns {'ok' | 'warn' | 'bad' | 'none'} 色调，未知时为 none
+     * 取可用性偏低时的标签文案：低于 98% 才提示，并把精确百分比一并写出
+     * @param {Record<string, unknown>} row 供应商行
+     * @param {string} label 本地化的「可用性低」
+     * @returns {string | null} 标签文案，正常时为 null
      */
-    function uptimeTone(value) {
-      if (typeof value !== 'number' || !Number.isFinite(value)) return 'none'
-      if (value >= 99) return 'ok'
-      return value >= 95 ? 'warn' : 'bad'
+    function lowUptimeBadge(row, label) {
+      const uptime = finiteOf(row?.uptimeLast30m)
+      if (uptime === null) return row?.degraded === true ? label : null
+      if (uptime >= LOW_UPTIME_LIMIT) return null
+      return `${label} ${uptime.toFixed(1)}%`
+    }
+
+    /**
+     * 取供应商的吞吐量文案：缺失时用破折号占位，不假装有数据
+     * @param {unknown} value 近 30 分钟吞吐量，单位 token/秒
+     * @param {string} unit 本地化的单位
+     * @returns {string} 形如 133 tok/s，缺失时为 '—'
+     */
+    function throughputText(value, unit) {
+      const speed = finiteOf(value)
+      return speed === null || speed <= 0 ? '—' : `${Math.round(speed)} ${unit}`
     }
 
     /**
@@ -1256,9 +1294,7 @@ window.__ModuleLoader__.load({
          */
         const renderSelectedArea = () => (providerTags.length === 0
           ? null
-          : h('div', { className: 'dop-inset' },
-            renderSelectedTags(),
-            h('p', { className: 'dop-hint' }, t('fallbackNote'))))
+          : h('div', { className: 'dop-inset' }, renderSelectedTags()))
 
         /**
          * 渲染兼容性提示：只在多家已选供应商的输入或输出上限确实不一致时出现
@@ -1294,19 +1330,17 @@ window.__ModuleLoader__.load({
             `${t('precision')} ${quantizationText(row, t('unknownValue'))}`,
             `${t('context')} ${compactToken(row.contextLength)}`,
           ].join(' · ')
-          const tone = uptimeTone(row.uptimeLast30m)
+          const badge = lowUptimeBadge(row, t('tagLowUptime'))
           return h('label', { key: row.tag, className: 'dop-row', 'data-selected': checked ? 'true' : 'false' },
             h('input', { type: 'checkbox', checked, disabled: page.busy, onChange: () => { toggleProvider(row.tag) } }),
             h('span', { className: 'dop-rowMain' },
               h('span', { className: 'dop-rowTitle' },
                 h('span', { className: 'dop-rowName' }, row.providerName ? row.providerName : row.tag),
-                row.degraded === true ? tag(t('tagDegraded'), 'warn') : null),
+                badge === null ? null : tag(badge, 'warn')),
               h('span', { className: 'dop-code' }, facts)),
             h('span', { className: 'dop-num' }, priceText(row.promptPerMillion)),
             h('span', { className: 'dop-num dop-colOut' }, priceText(row.completionPerMillion)),
-            h('span', { className: 'dop-uptime dop-colUptime' },
-              tone === 'none' ? null : h('span', { className: 'dop-dot', 'data-tone': tone }),
-              typeof row.uptimeLast30m === 'number' ? `${row.uptimeLast30m.toFixed(1)}%` : t('unknownValue')))
+            h('span', { className: 'dop-speed dop-colSpeed' }, throughputText(row.throughputLast30m, t('throughputUnit'))))
         }
 
         /**
@@ -1343,7 +1377,7 @@ window.__ModuleLoader__.load({
               h('span', null, t('tableProvider')),
               h('span', { style: { textAlign: 'right' } }, t('tableInput')),
               h('span', { className: 'dop-colOut', style: { textAlign: 'right' } }, t('tableOutput')),
-              h('span', { className: 'dop-colUptime', style: { textAlign: 'right' } }, t('tableUptime'))),
+              h('span', { className: 'dop-colSpeed', style: { textAlign: 'right' } }, t('tableThroughput'))),
             shown.map(renderProviderRow),
             providerRows.length > PROVIDER_ROW_LIMIT
               ? h('button', {
@@ -1382,6 +1416,17 @@ window.__ModuleLoader__.load({
         }
 
         /**
+         * 渲染标题旁的说明气泡：把顺序、回退与排序规则收进图标，不再占正文版面
+         * @returns {unknown} 气泡节点
+         */
+        const renderProviderTip = () => h('span', { className: 'dop-tip' },
+          h('button', {
+            type: 'button', className: 'dop-tipButton',
+            'aria-label': t('providerTipLabel'),
+          }, 'i'),
+          h('span', { className: 'dop-tipBubble', role: 'tooltip' }, t('providerTipBody')))
+
+        /**
          * 渲染供应商区块：计数、已选标签、表格或占位、手填入口
          * @returns {unknown} 区块节点
          */
@@ -1393,6 +1438,7 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'dop-section' },
             h('div', { className: 'dop-sectionHead' },
               h('h2', { className: 'dop-sectionTitle' }, t('sectionProviders')),
+              renderProviderTip(),
               h('span', { className: 'dop-count' }, count),
               h('span', { className: 'dop-spacer' }),
               h('button', {
@@ -1482,18 +1528,15 @@ window.__ModuleLoader__.load({
         }
 
         /**
-         * 渲染编辑视图：模型、供应商、动作与删除区
+         * 渲染编辑视图：模型卡、供应商、动作与删除区
          * @returns {unknown} 视图节点
          */
         const renderEditorPage = () => h('section', { className: 'dop' },
           h('style', null, CSS),
           h('button', { type: 'button', className: 'dop-crumb', onClick: showList }, backIcon(), t('backToList')),
           h('h1', { className: 'dop-pageTitle' }, t('editorTitle')),
-          h('p', { className: 'dop-pageIntro' }, t('editorIntro')),
           renderNotice(),
-          h('div', { className: 'dop-section' },
-            h('h2', { className: 'dop-sectionTitle' }, t('sectionModel')),
-            renderModelCard()),
+          h('div', { className: 'dop-section' }, renderModelCard()),
           renderProviderSection(),
           renderEditorFooter(),
           renderDangerZone())

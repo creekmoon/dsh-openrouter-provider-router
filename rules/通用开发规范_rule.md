@@ -121,7 +121,8 @@ alwaysApply: false
 | 回退 | fallback | 名单内按顺序尝试的后续供应商；名单外永不接管 |
 | 服务层级 | service tier | OpenRouter 的 `service_tier`：standard / flex / priority，整条请求的取舍 |
 | 清单 / 编辑 / 选模型 | list / editor / picker | 三个视图，代码里也是这三个词 |
-| 可用性 | uptime | 近 30 分钟成功比例 |
+| 可用性 | uptime | 近 30 分钟成功比例；只在低于 98% 时以标签露出精确百分比 |
+| 吞吐量 | throughput | 近 30 分钟每秒输出 token 数，表格里写作 `N tok/s` |
 
 ### D. 测试
 

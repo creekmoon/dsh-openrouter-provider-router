@@ -58,9 +58,9 @@ console.log('· 文案键数：' + Object.keys(dictionaries[0].dicts.zh).length)
 const component = registered[0].component
 
 const PROVIDERS = [
-  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', contextLength: 1048576, maxCompletionTokens: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, degraded: false },
-  { tag: 'stepfun/fp8', providerName: 'StepFun', quantization: 'fp8', contextLength: 1000000, maxCompletionTokens: 393216, promptPerMillion: 0.105, completionPerMillion: 0.42, uptimeLast30m: 99.8, degraded: false },
-  { tag: 'fireworks/spot', providerName: 'Fireworks', quantization: '', contextLength: 1048576, maxCompletionTokens: 393216, promptPerMillion: 0.21, completionPerMillion: 0.84, uptimeLast30m: null, degraded: true },
+  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', contextLength: 1048576, maxCompletionTokens: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, throughputLast30m: 182, degraded: false },
+  { tag: 'stepfun/fp8', providerName: 'StepFun', quantization: 'fp8', contextLength: 1000000, maxCompletionTokens: 393216, promptPerMillion: 0.105, completionPerMillion: 0.42, uptimeLast30m: 99.8, throughputLast30m: 118, degraded: false },
+  { tag: 'fireworks/spot', providerName: 'Fireworks', quantization: '', contextLength: 1048576, maxCompletionTokens: 393216, promptPerMillion: 0.21, completionPerMillion: 0.84, uptimeLast30m: 90.7, throughputLast30m: null, degraded: true },
 ]
 const RULES = {
   '*': { order: ['deepseek'] },
@@ -93,12 +93,13 @@ const MANY_PROVIDERS = Array.from({ length: 10 }, (_, index) => ({
   promptPerMillion: 0.05 * (index + 1),
   completionPerMillion: 0.4,
   uptimeLast30m: 99,
+  throughputLast30m: 100 + index,
   degraded: false,
 }))
 
 const TIER_PROVIDERS = [
-  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', serviceTier: '', contextLength: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, degraded: false },
-  { tag: 'fireworks/flex', providerName: 'Fireworks', quantization: 'fp8', serviceTier: 'flex', contextLength: 1048576, promptPerMillion: 0.02, completionPerMillion: 0.3, uptimeLast30m: 99, degraded: false },
+  { tag: 'wafer/us', providerName: 'Wafer', quantization: 'mxfp4', serviceTier: '', contextLength: 1048576, promptPerMillion: 0.036, completionPerMillion: 0.5, uptimeLast30m: 100, throughputLast30m: 182, degraded: false },
+  { tag: 'fireworks/flex', providerName: 'Fireworks', quantization: 'fp8', serviceTier: 'flex', contextLength: 1048576, promptPerMillion: 0.02, completionPerMillion: 0.3, uptimeLast30m: 99, throughputLast30m: 96, degraded: false },
 ]
 
 const BASE = {
@@ -230,8 +231,20 @@ try {
   check('表格列出全部候选', rows.length === PROVIDERS.length, String(rows.length))
   const rowTexts = rows.map(node => textOf(node))
   check('表格行含输入价', rowTexts.some(text => text.includes('0.105')), rowTexts.join(' | '))
-  check('表格行含精度与上下文', rowTexts[1].includes('精度 fp8') && rowTexts[1].includes('上下文 1M'), rowTexts[1])
-  check('表格行含状态异常标记', rowTexts.some(text => text.includes('状态异常')))
+  check('表格行含精度与上下文', rowTexts.some(text => text.includes('精度 fp8') && text.includes('上下文 1M')), rowTexts.join(' | '))
+  check('默认按输出价升序（首家输出价最低）', rowTexts[0].includes('stepfun/fp8'), rowTexts[0])
+  check('可用性低才标标签并写出百分比', rowTexts.some(text => text.includes('可用性低 90.7%')), rowTexts.join(' | '))
+  check('可用性正常不给标签', rowTexts.every(text => !text.includes('可用性低 99.8%')), rowTexts.join(' | '))
+  check('吞吐量列显示 tok/s', rowTexts.some(text => text.includes('182 tok/s')), rowTexts.join(' | '))
+  check('缺吞吐量时用破折号占位', rowTexts.some(text => text.includes('—')), rowTexts.join(' | '))
+
+  const sectionTitles = nodes.filter(node => node.props?.className === 'dop-sectionTitle').map(textOf)
+  check('编辑页去掉「模型」小标题，只留供应商', sectionTitles.length === 1 && sectionTitles[0] === '供应商', sectionTitles.join(' | '))
+  check('编辑页去掉顶部导语段落', nodes.every(node => node.props?.className !== 'dop-pageIntro'))
+  check('已选区域不再重复解释回退', nodes.every(node => !textOf(node).includes('回退是 OpenRouter 的 fallback 机制')))
+  const tip = nodes.find(node => node.props?.className === 'dop-tip')
+  check('供应商标题旁挂说明气泡', tip !== undefined && flatten(tip).some(node => node.props?.className === 'dop-tipButton') && textOf(tip).includes('第 1 家是首选'), textOf(tip ?? null))
+  check('气泡写明排序规则', textOf(tip ?? null).includes('输出价从低到高'))
   check('已勾选行带 data-selected', rows.some(node => node.props?.['data-selected'] === 'true'))
   check('未勾选行带 data-selected=false', rows.some(node => node.props?.['data-selected'] === 'false'))
 

@@ -30,14 +30,15 @@ if (columns !== null) {
   const box = Number(columns[1])
   const inputCol = Number(columns[2])
   const outputCol = Number(columns[3])
-  const uptimeCol = Number(columns[4])
+  const speedCol = Number(columns[4])
   const gap = Number(columns[5])
   const padding = Number(columns[6])
-  const fixed = box + inputCol + outputCol + uptimeCol + gap * 4 + padding * 2
+  const fixed = box + inputCol + outputCol + speedCol + gap * 4 + padding * 2
   const nameColumn = CONTENT - fixed
   console.log(`\n[564px 内容列] 表格固定列=${fixed}px 名称列=${nameColumn}px`)
   check('名称列 ≥ 240px（内部 id 与精度可读）', nameColumn >= 240, nameColumn + 'px')
   check('数字列 56px 起（价格不被截断）', inputCol >= 56 && outputCol >= 56, `${inputCol}/${outputCol}`)
+  check('吞吐量列 72px 起（放得下 312 tok/s）', speedCol >= 72, speedCol + 'px')
 }
 
 const narrow = /@container \(max-width: (\d+)px\)/.exec(source)

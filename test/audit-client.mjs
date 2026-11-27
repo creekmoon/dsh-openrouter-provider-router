@@ -98,7 +98,11 @@ const checks = [
   ['清单页有新建槽', source.includes("className: 'dop-add'")],
   ['新建槽在列表末位', source.indexOf("className: 'dop-add'") > source.indexOf('savedRows.map(renderRuleCard)')],
   ['供应商是表格而不是侧栏', source.includes("className: 'dop-columns'") && !source.includes('dop-rail')],
-  ['表格按输入价排序', source.includes('sortProvidersByPrice')],
+  ['表格按输出价排序，同价再比输入价', source.includes('sortProvidersByPrice') && source.includes('comparePrice(finiteOf(left?.completionPerMillion)')],
+  ['吞吐量列取代可用性列', source.includes("t('tableThroughput')") && !source.includes('tableUptime')],
+  ['可用性只在偏低时给标签并写百分比', source.includes('LOW_UPTIME_LIMIT') && source.includes("t('tagLowUptime')") && source.includes('uptime.toFixed(1)')],
+  ['顺序与回退说明收进标题旁的图标气泡', source.includes("className: 'dop-tipBubble'") && source.includes("t('providerTipBody')")],
+  ['编辑页正文不再重复说明排序与回退', !source.includes('editorIntro') && !source.includes('fallbackNote')],
   ['作用范围并进模型选择', source.includes('chooseModel(ALL_MODELS)')],
   ['保存与取消在编辑页底部', source.includes("className: 'dop-footer'") && source.includes("t('save')")],
   ['删除需二次确认', source.includes('confirmDelete') && source.includes("t('confirmDelete')")],
@@ -114,7 +118,7 @@ const checks = [
   ['供应商表格默认截断 8 行', source.includes('PROVIDER_ROW_LIMIT = 8') && source.includes('dop-tableMore')],
   ['不再暴露允许回退开关', !source.includes('allowFallbacks')],
   ['保存前要求至少一家', source.includes('providerTags.length > 0') && source.includes("t('atLeastOne')")],
-  ['窄容器收成三列', source.includes('@container (max-width: 520px)') && css.includes('.dop-colOut, .dop-colUptime { display: none; }')],
+  ['窄容器收成三列', source.includes('@container (max-width: 520px)') && css.includes('.dop-colOut, .dop-colSpeed { display: none; }')],
   ['非 OpenRouter 默认模型不自动套用', source.includes("selection?.provider !== 'openrouter'")],
 ]
 for (const [name, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + name)

@@ -9,7 +9,7 @@
     "dsh-plugin",
     "dsh-bundle",
     "openrouter",
-    "openrouter-provider",
+    "openrouter-provider-router",
     "provider-routing",
     "llm-routing",
     "settings-ui"

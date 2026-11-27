@@ -8,14 +8,14 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const pluginDir = fileURLToPath(new URL('..', import.meta.url))
-const home = join(tmpdir(), 'dsh-openrouter-provider-test-home')
+const home = join(tmpdir(), 'dsh-openrouter-provider-router-test-home')
 const model = 'deepseek/deepseek-v4.1-flash-1017'
 
 rmSync(home, { recursive: true, force: true })
 mkdirSync(home, { recursive: true })
 process.env.DSH_HOME = home
 /* 故意留成 v1 形态：读盘时应把 only 迁移成 order，并忽略 allowFallbacks */
-writeFileSync(join(home, 'openrouter-provider.json'), JSON.stringify({
+writeFileSync(join(home, 'openrouter-provider-router.json'), JSON.stringify({
   version: 1,
   rules: { [model]: { only: ['stepfun/fp8'], allowFallbacks: false } },
 }))
@@ -116,7 +116,7 @@ apply(ctx)
 
 check('fetch patched after apply', globalThis.fetch !== stubFetch)
 check('effect count is two', effects.length === 2, String(effects.length))
-check('rpc route registered at /api/openrouter-provider', registered?.path === '/api/openrouter-provider', registered?.path)
+check('rpc route registered at /api/openrouter-provider-router', registered?.path === '/api/openrouter-provider-router', registered?.path)
 check('rpc route accepts POST only', JSON.stringify(registered?.methods) === '["POST"]')
 check('rpc route buffers body', registered?.requestBody === 'buffered')
 
@@ -166,10 +166,10 @@ check('unparsable body passed through unchanged', calls[0]?.init.body === 'not j
 
 // 6. RPC: state
 async function rpc(method, payload) {
-  const request = new Request('http://localhost/api/openrouter-provider', {
+  const request = new Request('http://localhost/api/openrouter-provider-router', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ type: 'client-request', rpcId: 'r1', method: 'openrouter-provider', payload: { method, payload } }),
+    body: JSON.stringify({ type: 'client-request', rpcId: 'r1', method: 'openrouter-provider-router', payload: { method, payload } }),
   })
   const response = await registered.fetch(request)
   return await response.json()
@@ -183,7 +183,7 @@ check('rpc state reports the stored rule', stateReply?.result?.value?.rules?.[mo
 // 7. RPC: save then rewrite follows the new rule
 const saveReply = await rpc('save', { scope: 'model', model: 'deepseek/deepseek-r1', order: ['deepinfra/fp8', 'novita/fp8'], serviceTier: 'flex', maxCompletionTokens: 131072 })
 check('rpc save ok', saveReply?.result?.ok === true, JSON.stringify(saveReply).slice(0, 300))
-const disk = JSON.parse(readFileSync(join(home, 'openrouter-provider.json'), 'utf8'))
+const disk = JSON.parse(readFileSync(join(home, 'openrouter-provider-router.json'), 'utf8'))
 check('save writes the v2 envelope', disk?.version === 2, JSON.stringify(disk).slice(0, 120))
 check('save persisted the ordered list', JSON.stringify(disk?.rules?.['deepseek/deepseek-r1']?.order) === '["deepinfra/fp8","novita/fp8"]', JSON.stringify(disk))
 check('save persisted the service tier', disk?.rules?.['deepseek/deepseek-r1']?.serviceTier === 'flex', JSON.stringify(disk))
@@ -232,7 +232,7 @@ check('default tier rows carry an empty tier', (aliasReply?.result?.value?.provi
 // 10. RPC: clear removes the rule
 const clearReply = await rpc('clear', { scope: 'model', model: 'deepseek/deepseek-r1' })
 check('rpc clear ok', clearReply?.result?.ok === true)
-const afterClear = JSON.parse(readFileSync(join(home, 'openrouter-provider.json'), 'utf8'))
+const afterClear = JSON.parse(readFileSync(join(home, 'openrouter-provider-router.json'), 'utf8'))
 check('clear persisted', afterClear?.rules?.['deepseek/deepseek-r1'] === undefined, JSON.stringify(afterClear))
 
 // 10b. DSH-style `~` prefix: saving works and the wire model without `~` still matches
@@ -264,7 +264,7 @@ const traversalReply = await rpc('save', { scope: 'model', model: 'deepseek/..',
 check('rpc refuses a traversal model id', traversalReply?.result?.ok === false)
 
 // 10d. manual file edits are picked up by the next RPC, no restart needed
-writeFileSync(join(home, 'openrouter-provider.json'), JSON.stringify({
+writeFileSync(join(home, 'openrouter-provider-router.json'), JSON.stringify({
   version: 2,
   rules: { 'deepseek/deepseek-r2': { order: ['novita/fp8'] } },
 }))

@@ -22,7 +22,7 @@ alwaysApply: false
 
 ## 二、核心规律
 
-**一、插件是两半，各管一头。** Host 半 `index.js` 只有一个真正改行为的地方：包一层 `globalThis.fetch`，把规则合并进发往 OpenRouter 的请求体。浏览器半 `client.js` 只有一个真正的入口：往设置页注册一个分区，画清单 / 编辑 / 选模型三个视图。两半之间没有共享内存、没有互相 import，只有一条 RPC：`POST /api/openrouter-provider`，方法 `state` / `models` / `providers` / `save` / `clear`。任何新能力都要先回答"它属于哪一半"，再回答"另一半要拿什么数据"，最后才写代码。
+**一、插件是两半，各管一头。** Host 半 `index.js` 只有一个真正改行为的地方：包一层 `globalThis.fetch`，把规则合并进发往 OpenRouter 的请求体。浏览器半 `client.js` 只有一个真正的入口：往设置页注册一个分区，画清单 / 编辑 / 选模型三个视图。两半之间没有共享内存、没有互相 import，只有一条 RPC：`POST /api/openrouter-provider-router`，方法 `state` / `models` / `providers` / `save` / `clear`。任何新能力都要先回答"它属于哪一半"，再回答"另一半要拿什么数据"，最后才写代码。
 
 **二、用户看到的东西都不归本插件定义。** 文案进 locale 字典（`zh` / `en` 两套），视觉进宿主的设计令牌（`--dsw-alias-*`）与官方尺寸。这条规律的好处是：宿主换主题、换语言，插件自动跟着变；代价是任何一处"图省事写死"都会在另一种语言或主题下露馅——本仓库已经为此修过两处。
 

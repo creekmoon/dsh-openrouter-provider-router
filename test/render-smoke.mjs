@@ -69,7 +69,7 @@ const RULES = {
 const SNAPSHOT = {
   rules: RULES,
   defaultSelection: { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1017' },
-  policyFile: 'C:/Users/JY/.dsh/openrouter-provider.json',
+  policyFile: 'C:/Users/JY/.dsh/openrouter-provider-router.json',
   allModelsKey: '*',
 }
 const CATALOG = {
@@ -209,7 +209,7 @@ try {
   check('行内有编辑与删除', nodes.some(node => node.type === 'button' && textOf(node) === '编辑') && nodes.some(node => node.type === 'button' && textOf(node) === '删除'))
   const add = nodes.find(node => node.props?.className === 'dop-add')
   check('新建槽存在且文案正确', add !== undefined && textOf(add).includes('新建指定'), textOf(add))
-  check('规则文件路径可见', textOf(nodes.find(node => node.props?.className === 'dop-config') ?? null).includes('openrouter-provider.json'))
+  check('规则文件路径可见', textOf(nodes.find(node => node.props?.className === 'dop-config') ?? null).includes('openrouter-provider-router.json'))
   check('清单页无旧侧栏/两栏结构', nodes.every(node => !['dop-work', 'dop-rail', 'dop-pin'].includes(node.props?.className)))
 } catch (error) {
   check('清单结构核对', false, error.message)

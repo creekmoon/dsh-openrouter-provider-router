@@ -18,7 +18,7 @@ const maintainerOnlyContent = [
   'git clone ',
   'node test/',
   '$DSH_HOME',
-  'openrouter-provider.json',
+  'openrouter-provider-router.json',
   '## 规则文件',
   '## 故障排查',
   '## 实现与开发',

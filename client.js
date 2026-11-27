@@ -12,10 +12,10 @@ window.__ModuleLoader__.load({
     const { useEffect, useMemo, useRef, useState } = React
 
     /** 设置页文案命名空间 */
-    const NS = 'openrouter-provider'
+    const NS = 'openrouter-provider-router'
     /** Connection 的共享通道与 Host 注册的端点名 */
     const RPC_CHANNEL = '/api'
-    const RPC_ENDPOINT = 'openrouter-provider'
+    const RPC_ENDPOINT = 'openrouter-provider-router'
     /** 通配模型键，与 Host 的 ALL_MODELS 一致 */
     const ALL_MODELS = '*'
     /** 模型目录一次最多渲染多少行 */
@@ -1632,12 +1632,12 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'connection', 'locale'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'openrouter-provider: dictionaries')
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'openrouter-provider-router: dictionaries')
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
-          name: 'settings.section', id: 'openrouter-provider', order: 25,
+          name: 'settings.section', id: 'openrouter-provider-router', order: 25,
           label: () => t('navLabel'),
-        }, createSection(ctx))), 'openrouter-provider: settings section')
+        }, createSection(ctx))), 'openrouter-provider-router: settings section')
       },
     }
   },

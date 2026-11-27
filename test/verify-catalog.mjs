@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const pluginDir = fileURLToPath(new URL('..', import.meta.url))
-const home = join(tmpdir(), 'dsh-openrouter-provider-catalog-home')
+const home = join(tmpdir(), 'dsh-openrouter-provider-router-catalog-home')
 rmSync(home, { recursive: true, force: true })
 mkdirSync(home, { recursive: true })
 process.env.DSH_HOME = home
@@ -46,10 +46,10 @@ const { apply } = await import(pathToFileURL(join(pluginDir, 'index.js')).href)
 apply(ctx)
 
 async function rpc(method, payload) {
-  const request = new Request('http://localhost/api/openrouter-provider', {
+  const request = new Request('http://localhost/api/openrouter-provider-router', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ type: 'client-request', rpcId: 'live', method: 'openrouter-provider', payload: { method, payload } }),
+    body: JSON.stringify({ type: 'client-request', rpcId: 'live', method: 'openrouter-provider-router', payload: { method, payload } }),
   })
   const response = await registered.fetch(request)
   return await response.json()
@@ -88,10 +88,10 @@ const pageCtx = {
 apply(pageCtx)
 const pageRoute = pageRoutes[pageRoutes.length - 1]
 async function pageRpc(method, payload) {
-  const request = new Request('http://localhost/api/openrouter-provider', {
+  const request = new Request('http://localhost/api/openrouter-provider-router', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ type: 'client-request', rpcId: 'live-page', method: 'openrouter-provider', payload: { method, payload } }),
+    body: JSON.stringify({ type: 'client-request', rpcId: 'live-page', method: 'openrouter-provider-router', payload: { method, payload } }),
   })
   return await (await pageRoute.fetch(request)).json()
 }

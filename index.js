@@ -3,19 +3,19 @@
  * 拦截发往 openrouter.ai 的 chat/completions 请求，按模型补上 provider.order 并固定
  * allow_fallbacks=false：名单内按顺序尝试，名单外永不接管。规则同时记录已选供应商的
  * 最小输出上限，请求的 max_tokens / max_completion_tokens 超过它时向下收敛，避免
- * OpenRouter 因输出长度不满足而过滤掉候选端点。策略存于 $DSH_HOME/openrouter-provider.json，
- * 浏览器经 /api/openrouter-provider 读写，供应商候选来自 OpenRouter 的 endpoints 接口。
+ * OpenRouter 因输出长度不满足而过滤掉候选端点。策略存于 $DSH_HOME/openrouter-provider-router.json，
+ * 浏览器经 /api/openrouter-provider-router 读写，供应商候选来自 OpenRouter 的 endpoints 接口。
  */
 import { readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-export const name = 'openrouter-provider'
+export const name = 'openrouter-provider-router'
 export const inject = ['connection']
 
 /** 浏览器 RPC 通道：必须与 Connection 的 /api 通道一致 */
-const RPC_ENDPOINT = 'openrouter-provider'
+const RPC_ENDPOINT = 'openrouter-provider-router'
 const RPC_PATH = `/api/${RPC_ENDPOINT}`
 /** 通配模型键：作用于所有 OpenRouter 请求 */
 const ALL_MODELS = '*'
@@ -58,11 +58,11 @@ function canonicalModel(model) {
 
 /**
  * 策略文件路径，与其它 DSH 数据并列放在 DSH_HOME 下
- * @returns {string} 形如 C:\Users\me\.dsh\openrouter-provider.json
+ * @returns {string} 形如 C:\Users\me\.dsh\openrouter-provider-router.json
  */
 function policyFilePath() {
   const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
-  return join(home, 'openrouter-provider.json')
+  return join(home, 'openrouter-provider-router.json')
 }
 
 /**
@@ -229,7 +229,7 @@ function rewriteFetchRequest(input, init, getRules, logger) {
     if (typeof rule.target === 'string') routed.model = rule.target
     return { input, init: { ...init, body: JSON.stringify(routed) } }
   } catch (error) {
-    logger.debug?.(`openrouter-provider: 请求体改写跳过（可能是正常情况无须理会）：${error?.message ?? error}`)
+    logger.debug?.(`openrouter-provider-router: 请求体改写跳过（可能是正常情况无须理会）：${error?.message ?? error}`)
     return undefined
   }
 }
@@ -707,7 +707,7 @@ function providerSlugsOf(order) {
 }
 
 /**
- * 注册 /api/openrouter-provider，负责 state / providers / save / clear 四个操作
+ * 注册 /api/openrouter-provider-router，负责 state / providers / save / clear 四个操作
  * @param {unknown} ctx Host 插件上下文
  * @param {{ getRules: () => Record<string, unknown>, setRules: (rules: Record<string, unknown>) => Promise<void>, readSelection: () => unknown, logger: { debug?: Function, warn?: Function } }} host 宿主能力
  * @returns {() => Promise<void>} 注销函数
@@ -732,7 +732,7 @@ function registerRpcRoute(ctx, host) {
       return {
         ok: false,
         error: {
-          code: 'openrouter-provider/bad-input',
+          code: 'openrouter-provider-router/bad-input',
           message: '请填 OpenRouter 模型 id（如 deepseek/deepseek-v4.1-flash-1017）或模型页 URL（如 https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017）',
         },
       }
@@ -760,7 +760,7 @@ function registerRpcRoute(ctx, host) {
       return {
         ok: false,
         error: {
-          code: 'openrouter-provider/providers-failed',
+          code: 'openrouter-provider-router/providers-failed',
           message: `接口：${apiFailure}；模型页：${pageFailure}`,
         },
       }
@@ -805,7 +805,7 @@ function registerRpcRoute(ctx, host) {
     if (method === 'providers') return await providersOf(payload, signal)
     if (method === 'save') return await saveRule(payload)
     if (method === 'clear') return await clearRule(payload)
-    return { ok: false, error: { code: 'openrouter-provider/unknown-method', message: `未知操作：${String(method)}` } }
+    return { ok: false, error: { code: 'openrouter-provider-router/unknown-method', message: `未知操作：${String(method)}` } }
   }
 
   return ctx.connection.fetch.register({
@@ -827,13 +827,13 @@ function registerRpcRoute(ctx, host) {
       if (!isPlainObject(message) || message.type !== 'client-request' || typeof message.rpcId !== 'string'
         || message.method !== RPC_ENDPOINT || !isPlainObject(call) || typeof call.method !== 'string'
         || !Object.hasOwn(call, 'payload')) {
-        return rpcReply(rpcId, { ok: false, error: { code: 'openrouter-provider/bad-request', message: '请求信封不合法' } })
+        return rpcReply(rpcId, { ok: false, error: { code: 'openrouter-provider-router/bad-request', message: '请求信封不合法' } })
       }
       try {
         return rpcReply(rpcId, await dispatch(call.method, call.payload, request.signal))
       } catch (error) {
-        host.logger.warn?.(`openrouter-provider: ${String(error?.message ?? error)}`)
-        return rpcReply(rpcId, { ok: false, error: { code: 'openrouter-provider/failed', message: String(error?.message ?? error) } })
+        host.logger.warn?.(`openrouter-provider-router: ${String(error?.message ?? error)}`)
+        return rpcReply(rpcId, { ok: false, error: { code: 'openrouter-provider-router/failed', message: String(error?.message ?? error) } })
       }
     },
   })
@@ -849,7 +849,7 @@ export function apply(ctx) {
   try {
     rules = readRulesFromDisk(policyFilePath())
   } catch (error) {
-    ctx.logger?.warn?.(`openrouter-provider: 策略文件无法解析，已按无规则启动：${error?.message ?? error}`)
+    ctx.logger?.warn?.(`openrouter-provider-router: 策略文件无法解析，已按无规则启动：${error?.message ?? error}`)
   }
 
   /**
@@ -860,7 +860,7 @@ export function apply(ctx) {
     try {
       rules = readRulesFromDisk(policyFilePath())
     } catch (error) {
-      ctx.logger?.warn?.(`openrouter-provider: 策略文件读取失败，沿用内存中的规则：${error?.message ?? error}`)
+      ctx.logger?.warn?.(`openrouter-provider-router: 策略文件读取失败，沿用内存中的规则：${error?.message ?? error}`)
     }
     return rules
   }
@@ -875,6 +875,6 @@ export function apply(ctx) {
     logger: ctx.logger ?? {},
   }
 
-  ctx.effect(() => installFetchPatch(() => rules, host.logger), 'openrouter-provider: OpenRouter request patch')
-  ctx.effect(() => registerRpcRoute(ctx, host), 'openrouter-provider: settings RPC')
+  ctx.effect(() => installFetchPatch(() => rules, host.logger), 'openrouter-provider-router: OpenRouter request patch')
+  ctx.effect(() => registerRpcRoute(ctx, host), 'openrouter-provider-router: settings RPC')
 }

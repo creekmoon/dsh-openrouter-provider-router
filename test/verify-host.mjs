@@ -48,6 +48,18 @@ const stubFetch = async (input, init) => {
   if (url.includes('/~deepseek/deepseek-flash-latest/endpoints')) {
     return jsonResponse({ data: { id: '~deepseek/deepseek-flash-latest', endpoints: [] } })
   }
+  /* 模型页：只带 stats.p50_throughput，用来核对吞吐量合流 */
+  if (!url.includes('/endpoints') && url.includes('/deepseek/deepseek-v4.1-flash-1017')) {
+    const pageRows = [
+      { provider_slug: 'streamlake/fp8', provider_name: 'StreamLake', quantization: 'fp8', context_length: 1024000, max_completion_tokens: 384000, pricing: { prompt: '0.000000075', completion: '0.0000003' }, status: 0, stats: { p50_throughput: 133 } },
+      { provider_slug: 'particle-ai/us/flex', provider_name: 'Particle AI', quantization: 'unknown', context_length: 1024000, max_completion_tokens: 384000, pricing: { prompt: '0.00000003', completion: '0.000000275' }, status: 0, stats: { p50_throughput: 96 } },
+    ]
+    const payload = JSON.stringify({ state: { data: pageRows } })
+    return new Response(`<script>self.__next_f.push([1,${JSON.stringify(payload)}])</script>`, {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    })
+  }
   if (url.includes('/deepseek/deepseek-v4.1-flash-1017/endpoints')) {
     return jsonResponse({
       data: {
@@ -206,6 +218,8 @@ check('rpc rejects an empty selection', emptyReply?.result?.ok === false)
 const providersReply = await rpc('providers', { input: 'deepseek/deepseek-v4.1-flash-1017' })
 check('rpc providers ok', providersReply?.result?.ok === true, JSON.stringify(providersReply).slice(0, 200))
 check('rpc providers returns the catalog shape', Array.isArray(providersReply?.result?.value?.providers))
+check('接口缺吞吐量时用模型页的实测值补齐', providersReply?.result?.value?.providers?.[0]?.throughputLast30m === 133, JSON.stringify(providersReply?.result?.value?.providers?.[0]))
+check('吞吐量按供应商 slug 逐行对应', providersReply?.result?.value?.providers?.[1]?.throughputLast30m === 96, JSON.stringify(providersReply?.result?.value?.providers?.[1]))
 
 // 9b. alias: its own endpoints are empty, so the catalog's alias_target is used
 const aliasReply = await rpc('providers', { input: '~deepseek/deepseek-flash-latest' })

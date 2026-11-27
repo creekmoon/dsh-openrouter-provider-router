@@ -305,7 +305,7 @@ function modalitiesOf(value) {
 /**
  * 把 endpoints 接口的一条记录裁成设置页需要的字段
  * @param {unknown} endpoint OpenRouter endpoints 接口的单项
- * @returns {{ tag: string, providerName: string, quantization: string, serviceTier: '' | 'flex' | 'priority', contextLength: number | null, maxCompletionTokens: number | null, promptPerMillion: number | null, completionPerMillion: number | null, uptimeLast30m: number | null, degraded: boolean }} 候选供应商
+ * @returns {{ tag: string, providerName: string, quantization: string, serviceTier: '' | 'flex' | 'priority', contextLength: number | null, maxCompletionTokens: number | null, promptPerMillion: number | null, completionPerMillion: number | null, uptimeLast30m: number | null, throughputLast30m: number | null, degraded: boolean }} 候选供应商
  */
 function toProviderRow(endpoint) {
   const pricing = isPlainObject(endpoint?.pricing) ? endpoint.pricing : {}
@@ -320,6 +320,7 @@ function toProviderRow(endpoint) {
     promptPerMillion: perMillionOf(pricing.prompt),
     completionPerMillion: perMillionOf(pricing.completion),
     uptimeLast30m: Number.isFinite(endpoint?.uptime_last_30m) ? endpoint.uptime_last_30m : null,
+    throughputLast30m: Number.isFinite(endpoint?.throughput_last_30m) ? endpoint.throughput_last_30m : null,
     degraded: Number.isFinite(endpoint?.status) && endpoint.status !== 0,
   }
 }
@@ -451,11 +452,13 @@ function endpointRowsOfPage(payload) {
 
 /**
  * 把模型页的一条 endpoint 记录裁成与接口一致的供应商行
+ * 模型页把吞吐量放在 stats 里（p50_throughput），可用性只有接口才给
  * @param {Record<string, any>} row 模型页记录
- * @returns {{ tag: string, providerName: string, quantization: string, contextLength: number | null, maxCompletionTokens: number | null, promptPerMillion: number | null, completionPerMillion: number | null, uptimeLast30m: null, degraded: boolean }} 候选供应商
+ * @returns {{ tag: string, providerName: string, quantization: string, contextLength: number | null, maxCompletionTokens: number | null, promptPerMillion: number | null, completionPerMillion: number | null, uptimeLast30m: null, throughputLast30m: number | null, degraded: boolean }} 候选供应商
  */
 function toPageProviderRow(row) {
   const pricing = isPlainObject(row.pricing) ? row.pricing : {}
+  const stats = isPlainObject(row.stats) ? row.stats : {}
   return {
     tag: row.provider_slug,
     providerName: typeof row.provider_display_name === 'string' ? row.provider_display_name : row.provider_name,
@@ -465,6 +468,7 @@ function toPageProviderRow(row) {
     promptPerMillion: perMillionOf(pricing.prompt),
     completionPerMillion: perMillionOf(pricing.completion),
     uptimeLast30m: null,
+    throughputLast30m: Number.isFinite(stats.p50_throughput) ? stats.p50_throughput : null,
     degraded: Number.isFinite(row.status) && row.status !== 0,
   }
 }
@@ -583,7 +587,7 @@ async function fetchApiCatalog(model, signal) {
   const catalog = readApiCatalog(await response.json())
   /* 别名自己没有 endpoints，但目录里记录了 alias_target：借用具体模型的候选清单 */
   if (catalog.providers.length === 0 && model.startsWith('~')) return await resolveAliasCatalog(model, signal, catalog)
-  return catalog
+  return await withPageThroughput(catalog, model, signal)
 }
 
 /**
@@ -622,6 +626,32 @@ async function fetchPageCatalog(pageUrl, signal) {
   })
   if (!response.ok) throw new Error(`模型页返回 HTTP ${response.status}`)
   return readPageCatalog(await response.text())
+}
+
+/**
+ * 用模型页里的实测吞吐量补齐接口缺的那一列
+ * 接口的 throughput_last_30m 目前对所有模型都是 null，模型页的 stats.p50_throughput 才有数；
+ * 抓不到就保持 null，界面用破折号占位，绝不因为补一列把整张清单拖失败
+ * @param {{ specs: object, providers: Array<object> }} catalog endpoints 接口读出的目录
+ * @param {string} model OpenRouter 模型 id
+ * @param {AbortSignal} signal 取消信号
+ * @returns {Promise<{ specs: object, providers: Array<object> }>} 补齐后的目录
+ */
+async function withPageThroughput(catalog, model, signal) {
+  const missing = catalog.providers.some((row) => !Number.isFinite(row.throughputLast30m))
+  if (catalog.providers.length === 0 || !missing) return catalog
+  try {
+    const page = await fetchPageCatalog(`https://openrouter.ai/${model}`, signal)
+    const speedByTag = new Map(page.providers.map((row) => [row.tag, row.throughputLast30m]))
+    return {
+      ...catalog,
+      providers: catalog.providers.map((row) => (Number.isFinite(row.throughputLast30m)
+        ? row
+        : { ...row, throughputLast30m: speedByTag.get(row.tag) ?? null })),
+    }
+  } catch {
+    return catalog
+  }
 }
 
 /**
